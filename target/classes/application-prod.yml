@@ -1,0 +1,72 @@
+# 统一配置（与开发环境保持一致，但关闭H2控制台和SQL日志）
+server:
+  port: 8082  # 统一使用8082端口
+  address: 0.0.0.0  # 重要：监听所有网络接口，允许外部访问（包括移动端）
+  compression:
+    enabled: true
+    mime-types: text/html,text/xml,text/plain,text/css,text/javascript,application/javascript,application/json
+  error:
+    include-message: always
+    include-stacktrace: never
+
+spring:
+  application:
+    name: ai-avatar-lab
+  
+  datasource:
+    url: jdbc:h2:file:./data/aicclab;AUTO_SERVER=TRUE;MODE=MySQL
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: 
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 5
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+  
+  h2:
+    console:
+      enabled: false  # 生产环境关闭H2控制台
+  
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false  # 生产环境关闭SQL日志
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.H2Dialect
+
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+
+coze:
+  api-key: "pat_CBCMc5qtRIjNrMZwG7HNlanDI8oaS2otCffJ77YBQJiA4rBy5VXaF3GSGP9dGmoK"
+  bot-id: "7594760628162822194"
+  base-url: "https://api.coze.cn"
+  workflow-id: "7594760417832091654"  # 工作流ID，用于生成单个人格
+  avatar-workflow-id: "7594760237652787215"  # 工作流ID，用于生成头像
+  timeout-minutes: 10  # Coze API 超时时间（分钟），生成 15 个分身可能需要较长时间
+
+logging:
+  level:
+    root: INFO
+    com.example.aicclab: INFO
+    org.springframework.web: INFO  # 改为 INFO，以便记录 HTTP 请求日志
+    org.springframework.web.servlet.DispatcherServlet: INFO  # 记录请求分发日志
+    org.hibernate: WARN
+    org.hibernate.SQL: WARN  # SQL 日志保持 WARN
+    org.hibernate.type.descriptor.sql.BasicBinder: WARN  # 参数绑定日志保持 WARN
+  file:
+    name: logs/app.log
+    max-size: 10MB
+    max-history: 30
+  pattern:
+    # 文件日志格式：包含时间、级别、线程、类名、消息
+    file: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+    # 控制台日志格式（如果同时输出到控制台）
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+

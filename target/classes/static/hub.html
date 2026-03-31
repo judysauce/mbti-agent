@@ -1,0 +1,2376 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI分身实验室</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 min-h-screen">
+    <!-- 统一顶部导航栏 -->
+    <nav class="sticky top-0 z-50 bg-white shadow-sm border-b border-gray-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <!-- 左侧：Logo/项目名 -->
+                <div class="flex items-center">
+                    <a href="/hub" class="text-xl font-bold text-gray-800 hover:text-blue-600 transition-colors">
+                        AI 分身实验室
+                    </a>
+                </div>
+                
+                <!-- 右侧：用户名 + 退出按钮 -->
+                <div class="flex items-center gap-4">
+                    <span id="navUsername" class="text-sm text-gray-700">加载中...</span>
+                    <button 
+                        id="navLogoutBtn"
+                        class="px-4 py-2 rounded-lg bg-white border border-gray-300 hover:bg-slate-50 transition-colors text-sm"
+                    >
+                        退出
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 错误提示横幅 -->
+    <div id="errorBanner" class="hidden max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+        <div class="bg-red-50 border border-red-200 rounded-lg p-4 flex items-center justify-between">
+            <span id="errorMessage" class="text-red-800 text-sm"></span>
+            <button onclick="document.getElementById('errorBanner').classList.add('hidden')" class="text-red-600 hover:text-red-800">
+                ✕
+            </button>
+        </div>
+    </div>
+
+    <!-- 主体内容 -->
+    <main class="max-w-7xl mx-auto px-4 py-4">
+        <!-- 页面主标题 -->
+        <div class="mb-6">
+            <h1 class="text-3xl font-bold text-gray-800 mb-2">AI分身实验室</h1>
+            <p class="text-gray-600">生成你的 15 个分身，创建或继续对话，记录每一次思考实验。</p>
+        </div>
+
+        <!-- 三栏布局 -->
+        <div class="grid grid-cols-12 gap-4 items-start">
+            <!-- 左栏：本体人格与生成入口（col-span-3, sticky） -->
+            <div class="col-span-12 lg:col-span-3">
+                <div class="sticky top-4 space-y-4">
+                    <!-- 本体人格（Core Persona）卡片 -->
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+                        <h2 class="text-xl font-semibold text-gray-800 mb-4">本体人格（Core Persona）</h2>
+                        <div id="profileContent">
+                            <div class="text-center text-gray-400 py-12">
+                                <p>加载中...</p>
+                            </div>
+                        </div>
+                        <div class="mt-4 pt-4 border-t border-gray-200 space-y-2">
+                            <button 
+                                id="viewProfileDetailBtn"
+                                class="w-full px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors text-sm font-medium"
+                                onclick="openProfileDrawer()"
+                            >
+                                查看详情
+                            </button>
+                            <button 
+                                id="editProfileBtn"
+                                class="w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium"
+                            >
+                                修改/补充本体信息
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 分身生成入口 -->
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+                        <h3 class="text-lg font-semibold text-gray-800 mb-3">生成分身</h3>
+                        <p class="text-sm text-gray-600 mb-4">基于你的本体人格生成 15 个 MBTI 分身</p>
+                        <button 
+                            id="generatePersonasBtn"
+                            class="w-full px-4 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                            disabled
+                        >
+                            <span id="generateBtnText">生成分身</span>
+                            <span id="generateBtnLoading" class="hidden ml-2">生成中...</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 中栏：分身矩阵（col-span-6） -->
+            <div class="col-span-12 lg:col-span-6">
+                <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+                    <!-- 分身矩阵标题行 -->
+                    <div class="mb-4">
+                        <div class="flex items-start justify-between mb-2">
+                            <div class="flex-1">
+                                <h2 class="text-xl font-semibold text-gray-800">分身矩阵（Persona Matrix）<span id="personaCount" class="text-base text-gray-500 font-normal">（0）</span></h2>
+                                <p class="text-sm text-gray-500 mt-1">期望 15 个分身</p>
+                            </div>
+                            
+                            <!-- 分身矩阵工具条 -->
+                            <div id="personaToolbar" class="flex items-center gap-2 flex-shrink-0">
+                                <!-- 多选开关按钮 -->
+                                <button 
+                                    id="selectModeBtn"
+                                    class="px-3 py-1.5 bg-white border border-gray-300 rounded-lg hover:bg-slate-50 transition-colors text-sm"
+                                >
+                                    多选
+                                </button>
+                                
+                                <!-- 已选数量 chip（仅 selectMode=true 时显示） -->
+                                <div id="selectedCountChip" class="hidden px-2 py-1 rounded-full text-sm bg-slate-100 border border-gray-200">
+                                    已选 <span id="selectedCountText">0</span>
+                                </div>
+                                
+                                <!-- 清空按钮（仅 selectMode=true 且 selected.size>0 显示） -->
+                                <button 
+                                    id="clearSelectionBtn"
+                                    class="hidden px-3 py-1.5 bg-white border border-gray-300 rounded-lg hover:bg-slate-50 transition-colors text-sm"
+                                >
+                                    清空
+                                </button>
+                                
+                                <!-- 开始群聊按钮（仅 selected.size>=2 显示） -->
+                                <button 
+                                    id="startGroupChatBtn"
+                                    class="hidden px-3 py-1.5 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors text-sm font-medium"
+                                >
+                                    开始群聊
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Personas Grid -->
+                    <div id="personasGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+                        <div class="text-center text-gray-400 py-12 col-span-full">
+                            <p>加载中...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右栏：对话档案（col-span-3, sticky） -->
+            <div class="col-span-12 lg:col-span-3">
+                <div class="sticky top-4">
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+                        <h2 class="text-xl font-semibold text-gray-800 mb-4">对话档案（Conversations）</h2>
+                        <div id="conversationsList" class="space-y-2 overflow-y-auto max-h-[calc(100vh-140px)]">
+                            <div class="text-center text-gray-400 py-12">
+                                <p>加载中...</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 遮罩层 -->
+    <div id="drawerOverlay" class="fixed inset-0 bg-black bg-opacity-50 z-40 hidden transition-opacity duration-300"></div>
+    
+    <!-- Profile Detail Drawer (本体人格详情) -->
+    <div id="profileDrawer" class="fixed inset-y-0 right-0 w-full max-w-md bg-white shadow-xl z-50 transform translate-x-full transition-transform duration-300 ease-in-out overflow-y-auto">
+        <!-- Drawer 内容 -->
+        <div class="h-full flex flex-col">
+            <!-- 头部 -->
+            <div class="sticky top-0 bg-white border-b border-gray-200 p-6 z-10">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-xl font-semibold text-gray-800">本体人格详情</h2>
+                    <button 
+                        id="closeProfileDrawerBtn"
+                        onclick="closeProfileDrawer()"
+                        class="text-gray-400 hover:text-gray-600 transition-colors"
+                    >
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            
+            <!-- 内容区域 -->
+            <div class="flex-1 p-6">
+                <!-- MBTI -->
+                <div id="profileDrawerMbti" class="mb-6">
+                    <h4 class="text-sm font-semibold text-gray-700 mb-2">MBTI</h4>
+                    <div id="profileDrawerMbtiText" class="flex flex-wrap gap-2">
+                        <!-- MBTI 将通过 JS 动态添加 -->
+                    </div>
+                </div>
+                
+                <!-- 昵称 -->
+                <div id="profileDrawerNickname" class="mb-6 hidden">
+                    <h4 class="text-sm font-semibold text-gray-700 mb-2">昵称</h4>
+                    <p id="profileDrawerNicknameText" class="text-sm text-gray-600 bg-gray-50 rounded-lg p-3"></p>
+                </div>
+                
+                <!-- 年龄 -->
+                <div id="profileDrawerAge" class="mb-6 hidden">
+                    <h4 class="text-sm font-semibold text-gray-700 mb-2">年龄</h4>
+                    <p id="profileDrawerAgeText" class="text-sm text-gray-600 bg-gray-50 rounded-lg p-3"></p>
+                </div>
+                
+                <!-- 性别 -->
+                <div id="profileDrawerGender" class="mb-6 hidden">
+                    <h4 class="text-sm font-semibold text-gray-700 mb-2">性别</h4>
+                    <p id="profileDrawerGenderText" class="text-sm text-gray-600 bg-gray-50 rounded-lg p-3"></p>
+                </div>
+                
+                <!-- 职业 -->
+                <div id="profileDrawerOccupation" class="mb-6 hidden">
+                    <h4 class="text-sm font-semibold text-gray-700 mb-2">职业</h4>
+                    <p id="profileDrawerOccupationText" class="text-sm text-gray-600 bg-gray-50 rounded-lg p-3"></p>
+                </div>
+                
+                <!-- 兴趣 -->
+                <div id="profileDrawerInterests" class="mb-6 hidden">
+                    <h4 class="text-sm font-semibold text-gray-700 mb-3">兴趣</h4>
+                    <div id="profileDrawerInterestsList" class="flex flex-wrap gap-2">
+                        <!-- 兴趣将通过 JS 动态添加 -->
+                    </div>
+                </div>
+                
+                <!-- 价值观 -->
+                <div id="profileDrawerValues" class="mb-6 hidden">
+                    <h4 class="text-sm font-semibold text-gray-700 mb-3">价值观</h4>
+                    <div id="profileDrawerValuesList" class="flex flex-wrap gap-2">
+                        <!-- 价值观将通过 JS 动态添加 -->
+                    </div>
+                </div>
+                
+                <!-- 背景/简介 -->
+                <div id="profileDrawerDescription" class="mb-6 hidden">
+                    <h4 class="text-sm font-semibold text-gray-700 mb-2">背景/简介</h4>
+                    <p id="profileDrawerDescriptionText" class="text-sm text-gray-600 bg-gray-50 rounded-lg p-3"></p>
+                </div>
+                
+                <!-- 当前关注话题 -->
+                <div id="profileDrawerCurrentFocusTopics" class="mb-6 hidden">
+                    <h4 class="text-sm font-semibold text-gray-700 mb-3">当前关注话题</h4>
+                    <div id="profileDrawerCurrentFocusTopicsList" class="flex flex-wrap gap-2">
+                        <!-- 话题将通过 JS 动态添加 -->
+                    </div>
+                </div>
+                
+                <!-- 长期偏好 -->
+                <div id="profileDrawerLongTermPreferences" class="mb-6 hidden">
+                    <h4 class="text-sm font-semibold text-gray-700 mb-3">长期偏好</h4>
+                    <div id="profileDrawerLongTermPreferencesList" class="space-y-2">
+                        <!-- 偏好将通过 JS 动态添加 -->
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 底部按钮 -->
+            <div class="sticky bottom-0 bg-white border-t border-gray-200 p-6 space-y-3">
+                <button 
+                    onclick="openEditProfileModalFromDrawer()"
+                    class="w-full px-4 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium"
+                >
+                    修改/补充本体信息
+                </button>
+                <button 
+                    onclick="closeProfileDrawer()"
+                    class="w-full px-4 py-3 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
+                >
+                    关闭
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Persona Detail Drawer -->
+    <div id="personaDrawer" class="fixed inset-y-0 right-0 w-full max-w-md bg-white shadow-xl z-50 transform translate-x-full transition-transform duration-300 ease-in-out overflow-y-auto">
+        
+        <!-- Drawer 内容 -->
+        <div class="h-full flex flex-col">
+            <!-- 头部 -->
+            <div class="sticky top-0 bg-white border-b border-gray-200 p-6 z-10">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-xl font-semibold text-gray-800">分身详情</h2>
+                    <button 
+                        id="closeDrawerBtn"
+                        onclick="closePersonaDrawer()"
+                        class="text-gray-400 hover:text-gray-600 transition-colors"
+                    >
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            
+            <!-- 内容区域 -->
+            <div class="flex-1 p-6">
+                <!-- 头像占位区域 -->
+                <div class="mb-6">
+                    <div id="drawerAvatar" class="w-24 h-24 mx-auto mb-3 bg-gradient-to-br from-purple-400 to-pink-400 rounded-lg flex items-center justify-center text-white text-3xl font-bold relative overflow-hidden">
+                        <span id="drawerAvatarText">P</span>
+                        <img id="drawerAvatarImage" src="" alt="" class="hidden w-full h-full object-cover">
+                    </div>
+                    <!-- 生成头像按钮 -->
+                    <button 
+                        id="generateAvatarBtn"
+                        onclick="openAvatarGenerateModal()"
+                        class="w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                        <span id="generateAvatarBtnText">生成头像</span>
+                    </button>
+                </div>
+                
+                <!-- Persona ID + DisplayName -->
+                <div class="text-center mb-6">
+                    <h3 id="drawerPersonaId" class="text-2xl font-bold text-gray-800 mb-1"></h3>
+                    <p id="drawerDisplayName" class="text-sm text-gray-500"></p>
+                </div>
+                
+                <!-- Traits 列表 -->
+                <div id="drawerTraits" class="mb-6">
+                    <h4 class="text-sm font-semibold text-gray-700 mb-3">性格特征</h4>
+                    <div id="drawerTraitsList" class="flex flex-wrap gap-2">
+                        <!-- Traits 将通过 JS 动态添加 -->
+                    </div>
+                </div>
+                
+                <!-- Role Title -->
+                <div id="drawerRoleTitle" class="mb-6 hidden">
+                    <h4 class="text-sm font-semibold text-gray-700 mb-2">职业定位</h4>
+                    <p id="drawerRoleTitleText" class="text-sm text-gray-600 bg-gray-50 rounded-lg p-3"></p>
+                </div>
+                
+                <!-- Identity -->
+                <div id="drawerIdentity" class="mb-6 hidden">
+                    <h4 class="text-sm font-semibold text-gray-700 mb-2">身份描述</h4>
+                    <p id="drawerIdentityText" class="text-sm text-gray-600 bg-gray-50 rounded-lg p-3"></p>
+                </div>
+                
+                <!-- One Line Tagline -->
+                <div id="drawerOneLineTagline" class="mb-6 hidden">
+                    <h4 class="text-sm font-semibold text-gray-700 mb-2">人设钩子</h4>
+                    <p id="drawerOneLineTaglineText" class="text-sm text-gray-600 bg-gray-50 rounded-lg p-3"></p>
+                </div>
+                
+                <!-- Communication Style -->
+                <div id="drawerCommunicationStyle" class="mb-6">
+                    <h4 class="text-sm font-semibold text-gray-700 mb-2">沟通风格</h4>
+                    <p id="drawerCommunicationStyleText" class="text-sm text-gray-600 bg-gray-50 rounded-lg p-3"></p>
+                </div>
+                
+                <!-- Values -->
+                <div id="drawerValues" class="mb-6 hidden">
+                    <h4 class="text-sm font-semibold text-gray-700 mb-3">价值观</h4>
+                    <div id="drawerValuesList" class="flex flex-wrap gap-2">
+                        <!-- Values 将通过 JS 动态添加 -->
+                    </div>
+                </div>
+                
+                <!-- Signature Habits -->
+                <div id="drawerSignatureHabits" class="mb-6 hidden">
+                    <h4 class="text-sm font-semibold text-gray-700 mb-3">行为特征</h4>
+                    <div id="drawerSignatureHabitsList" class="space-y-2">
+                        <!-- Signature Habits 将通过 JS 动态添加 -->
+                    </div>
+                </div>
+                
+                <!-- Strengths -->
+                <div id="drawerStrengths" class="mb-6 hidden">
+                    <h4 class="text-sm font-semibold text-gray-700 mb-3">优势</h4>
+                    <div id="drawerStrengthsList" class="space-y-2">
+                        <!-- Strengths 将通过 JS 动态添加 -->
+                    </div>
+                </div>
+                
+                <!-- Blind Spots -->
+                <div id="drawerBlindSpots" class="mb-6 hidden">
+                    <h4 class="text-sm font-semibold text-gray-700 mb-3">盲点</h4>
+                    <div id="drawerBlindSpotsList" class="space-y-2">
+                        <!-- Blind Spots 将通过 JS 动态添加 -->
+                    </div>
+                </div>
+                
+                <!-- Triggers -->
+                <div id="drawerTriggers" class="mb-6 hidden">
+                    <h4 class="text-sm font-semibold text-gray-700 mb-3">触发点</h4>
+                    <div id="drawerTriggersList" class="space-y-2">
+                        <!-- Triggers 将通过 JS 动态添加 -->
+                    </div>
+                </div>
+                
+                <!-- Topics -->
+                <div id="drawerTopics" class="mb-6 hidden">
+                    <h4 class="text-sm font-semibold text-gray-700 mb-3">擅长话题</h4>
+                    <div id="drawerTopicsList" class="flex flex-wrap gap-2">
+                        <!-- Topics 将通过 JS 动态添加 -->
+                    </div>
+                </div>
+                
+                <!-- Conversation Rules -->
+                <div id="drawerConversationRules" class="mb-6">
+                    <h4 class="text-sm font-semibold text-gray-700 mb-2">对话规则</h4>
+                    <div id="drawerConversationRulesList" class="space-y-2">
+                        <!-- Conversation Rules 将通过 JS 动态添加 -->
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 底部按钮 -->
+            <div class="sticky bottom-0 bg-white border-t border-gray-200 p-6 space-y-3">
+                <button 
+                    id="enterChatBtn"
+                    onclick="enterSingleChat()"
+                    class="w-full px-4 py-3 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors font-medium"
+                >
+                    进入对话
+                </button>
+                <button 
+                    onclick="closePersonaDrawer()"
+                    class="w-full px-4 py-3 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
+                >
+                    关闭
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 头像生成 Modal -->
+    <div id="avatarGenerateModal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-lg max-w-md w-full p-6 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-xl font-semibold text-gray-800">生成头像</h3>
+                <button 
+                    id="closeAvatarGenerateModal"
+                    onclick="closeAvatarGenerateModal()"
+                    class="text-gray-400 hover:text-gray-600 transition-colors"
+                >
+                    ✕
+                </button>
+            </div>
+            
+            <form id="avatarGenerateForm" class="space-y-4">
+                <!-- 风格选择 -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">风格</label>
+                    <select 
+                        id="avatarStyle"
+                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        onchange="handleStyleChange()"
+                    >
+                        <option value="通用">通用</option>
+                        <option value="卡通">卡通</option>
+                        <option value="像素卡片">像素卡片</option>
+                        <option value="其他">其他</option>
+                    </select>
+                </div>
+                
+                <!-- 自定义风格输入（当选择"其他"时显示） -->
+                <div id="customStyleContainer" class="hidden">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">自定义风格</label>
+                    <input 
+                        type="text"
+                        id="customStyle"
+                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        placeholder="请输入风格描述，例如：水彩、写实、二次元等"
+                    />
+                </div>
+                
+                <!-- 补充要求 -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">补充要求（选填）</label>
+                    <textarea 
+                        id="additionalRequirement"
+                        rows="3"
+                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        placeholder="例如：希望头像背景是蓝色，或者希望头像风格更加活泼等"
+                    ></textarea>
+                </div>
+                
+                <!-- 参考图 -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">参考图URL（选填）</label>
+                    <input 
+                        type="url"
+                        id="referenceImageUrl"
+                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        placeholder="https://example.com/image.jpg"
+                    />
+                    <p class="text-xs text-gray-500 mt-1">如果提供参考图，将参考该图片生成头像</p>
+                </div>
+                
+                <!-- 按钮 -->
+                <div class="flex gap-3 pt-4">
+                    <button 
+                        type="button"
+                        onclick="closeAvatarGenerateModal()"
+                        class="flex-1 px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
+                    >
+                        取消
+                    </button>
+                    <button 
+                        type="submit"
+                        id="submitAvatarGenerateBtn"
+                        class="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                        <span id="submitAvatarGenerateBtnText">生成头像</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 修改/补充本体信息 Modal -->
+    <div id="editProfileModal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-lg max-w-md w-full p-6 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-xl font-semibold text-gray-800">修改/补充本体信息</h3>
+                <button 
+                    id="closeEditProfileModal"
+                    class="text-gray-400 hover:text-gray-600 transition-colors"
+                >
+                    ✕
+                </button>
+            </div>
+            
+            <form id="editProfileForm" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">MBTI</label>
+                    <select 
+                        id="profileMbti"
+                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                        <option value="">请选择</option>
+                        <option value="INTJ">INTJ</option>
+                        <option value="INTP">INTP</option>
+                        <option value="ENTJ">ENTJ</option>
+                        <option value="ENTP">ENTP</option>
+                        <option value="INFJ">INFJ</option>
+                        <option value="INFP">INFP</option>
+                        <option value="ENFJ">ENFJ</option>
+                        <option value="ENFP">ENFP</option>
+                        <option value="ISTJ">ISTJ</option>
+                        <option value="ISFJ">ISFJ</option>
+                        <option value="ESTJ">ESTJ</option>
+                        <option value="ESFJ">ESFJ</option>
+                        <option value="ISTP">ISTP</option>
+                        <option value="ISFP">ISFP</option>
+                        <option value="ESTP">ESTP</option>
+                        <option value="ESFP">ESFP</option>
+                    </select>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">昵称</label>
+                    <input 
+                        type="text"
+                        id="profileNickname"
+                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        placeholder="你的昵称"
+                    />
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">职业</label>
+                    <input 
+                        type="text"
+                        id="profileOccupation"
+                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        placeholder="例如：AI 产品经理"
+                    />
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">年龄</label>
+                    <input 
+                        type="number"
+                        id="profileAge"
+                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        placeholder="例如：24"
+                    />
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">性别</label>
+                    <select 
+                        id="profileGender"
+                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                        <option value="">请选择</option>
+                        <option value="male">男</option>
+                        <option value="female">女</option>
+                        <option value="other">其他</option>
+                    </select>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">兴趣（用逗号分隔）</label>
+                    <input 
+                        type="text"
+                        id="profileInterests"
+                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        placeholder="例如：写作, 看电影, 旅行, 猫"
+                    />
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">价值观（用逗号分隔）</label>
+                    <input 
+                        type="text"
+                        id="profileValues"
+                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        placeholder="例如：深度, 感性与逻辑并存, 独立性, 真实"
+                    />
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">背景/简介</label>
+                    <textarea 
+                        id="profileSummary"
+                        rows="4"
+                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        placeholder="例如：留学经历，现于互联网从事 AI PM 工作"
+                    ></textarea>
+                </div>
+                
+                <div class="flex gap-3 pt-4">
+                    <button 
+                        type="button"
+                        id="cancelEditProfile"
+                        class="flex-1 px-4 py-2 bg-white border border-gray-300 rounded-lg hover:bg-slate-50 transition-colors text-sm"
+                    >
+                        取消
+                    </button>
+                    <button 
+                        type="submit"
+                        class="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium"
+                    >
+                        保存并生成
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // State
+        let personas = [];
+        let profile = {};
+        let selected = new Set();
+        let selectMode = false;
+        let loadingGenerate = false;
+        let currentUserId = null;
+        let conversations = [];
+
+        const API_BASE = '/api/auth';
+        const API_PERSONAS = '/api/personas';
+        const API_PROFILE = '/api/profile';
+        const API_CONVERSATIONS = '/api/conversations';
+        
+        // 创建会话
+        async function createConversation(type, personaIds) {
+            // 校验：personaIds 必须都在 personas 列表中
+            const validPersonaIds = personas.map(p => p.personaId);
+            const invalidPersonaIds = personaIds.filter(id => !validPersonaIds.includes(id));
+            
+            if (invalidPersonaIds.length > 0) {
+                // 检查是否为本体人格
+                let profileData = profile;
+                if (typeof profile === 'string') {
+                    try {
+                        profileData = JSON.parse(profile);
+                    } catch (e) {
+                        profileData = {};
+                    }
+                }
+                const coreMbti = profileData.mbti;
+                
+                const corePersonaIds = invalidPersonaIds.filter(id => id === coreMbti);
+                if (corePersonaIds.length > 0) {
+                    showError(`该人格（${corePersonaIds.join(', ')}）为本体人格，不参与分身对话`);
+                } else {
+                    showError(`该人格（${invalidPersonaIds.join(', ')}）不存在`);
+                }
+                return null;
+            }
+            
+            try {
+                const response = await fetch(API_CONVERSATIONS, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',  // 包含Cookie，确保Session能够传递
+                    body: JSON.stringify({ type, personaIds })
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    return data.conversationId;
+                } else {
+                    const error = await response.json();
+                    showError(error.message || '创建会话失败');
+                    return null;
+                }
+            } catch (error) {
+                console.error('Failed to create conversation:', error);
+                showError('创建会话失败：网络错误');
+                return null;
+            }
+        }
+        
+        
+        // 页面加载时获取用户信息
+        async function loadMe() {
+            try {
+                const response = await fetch(`${API_BASE}/me`, {
+                    credentials: 'include'  // 包含Cookie，确保Session能够传递
+                });
+                if (response.ok) {
+                    const data = await response.json();
+                    if (data.ok && data.userId) {
+                        currentUserId = data.userId;
+                        if (data.username) {
+                            document.getElementById('navUsername').textContent = data.username;
+                        } else {
+                            document.getElementById('navUsername').textContent = data.userId.substring(0, 8) + '...';
+                        }
+                        return true;
+                    }
+                } else if (response.status === 401) {
+                    window.location.href = '/login';
+                    return false;
+                }
+            } catch (error) {
+                console.error('Failed to load user info:', error);
+                window.location.href = '/login';
+                return false;
+            }
+            return false;
+        }
+        
+        // 加载 Profile
+        async function loadProfile() {
+            try {
+                const response = await fetch(API_PROFILE);
+                if (response.ok) {
+                    const data = await response.json();
+                    // API 返回的 profile 字段直接展开在根级别
+                    profile = data.profileJson || data;
+                    renderProfile();
+                } else {
+                    profile = {};
+                    renderProfile();
+                }
+            } catch (error) {
+                console.error('Failed to load profile:', error);
+                profile = {};
+                renderProfile();
+            }
+        }
+        
+        // 渲染 Profile
+        function renderProfile() {
+            const container = document.getElementById('profileContent');
+            if (!container) {
+                console.warn('Profile container not found');
+                return;
+            }
+            
+            if (!profile || Object.keys(profile).length === 0) {
+                container.innerHTML = `
+                    <div class="text-center text-gray-400 py-8">
+                        <p class="text-sm mb-2">补充你的本体信息，让分身更贴合你</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            // 尝试解析 profileJson
+            let profileData = profile;
+            if (typeof profile === 'string') {
+                try {
+                    profileData = JSON.parse(profile);
+                } catch (e) {
+                    profileData = {};
+                }
+            }
+            
+            // 构建显示内容
+            const parts = [];
+            
+            // MBTI（加 badge）
+            if (profileData.mbti) {
+                parts.push(`
+                    <div class="mb-3">
+                        <div class="text-xs text-gray-500 mb-1">MBTI</div>
+                        <span class="inline-block px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm font-medium">
+                            ${escapeHtml(profileData.mbti)}
+                        </span>
+                    </div>
+                `);
+            }
+            
+            // 职业
+            if (profileData.occupation || profileData.profession) {
+                parts.push(`
+                    <div class="mb-3">
+                        <div class="text-xs text-gray-500 mb-1">职业</div>
+                        <div class="text-sm text-gray-800">${escapeHtml(profileData.occupation || profileData.profession)}</div>
+                    </div>
+                `);
+            }
+            
+            // 兴趣（chip）
+            if (profileData.hobbies || profileData.interests) {
+                const hobbies = profileData.hobbies || profileData.interests;
+                const hobbyList = Array.isArray(hobbies) ? hobbies : (typeof hobbies === 'string' ? hobbies.split(/[,，]/).map(s => s.trim()) : []);
+                if (hobbyList.length > 0) {
+                    parts.push(`
+                        <div class="mb-3">
+                            <div class="text-xs text-gray-500 mb-1">兴趣</div>
+                            <div class="flex flex-wrap gap-1.5">
+                                ${hobbyList.map(h => `
+                                    <span class="inline-block px-2 py-0.5 bg-gray-100 text-gray-700 rounded text-xs">
+                                        ${escapeHtml(h)}
+                                    </span>
+                                `).join('')}
+                            </div>
+                        </div>
+                    `);
+                }
+            }
+            
+            // 价值观（chip）
+            if (profileData.values) {
+                const values = Array.isArray(profileData.values) ? profileData.values : (typeof profileData.values === 'string' ? profileData.values.split(/[,，]/).map(s => s.trim()) : []);
+                if (values.length > 0) {
+                    parts.push(`
+                        <div class="mb-3">
+                            <div class="text-xs text-gray-500 mb-1">价值观</div>
+                            <div class="flex flex-wrap gap-1.5">
+                                ${values.map(v => `
+                                    <span class="inline-block px-2 py-0.5 bg-purple-100 text-purple-700 rounded text-xs">
+                                        ${escapeHtml(v)}
+                                    </span>
+                                `).join('')}
+                            </div>
+                        </div>
+                    `);
+                }
+            }
+            
+            // 背景/简介（最多2行 line-clamp）
+            if (profileData.background || profileData.summary || profileData.description) {
+                const background = profileData.background || profileData.summary || profileData.description;
+                parts.push(`
+                    <div class="mb-3">
+                        <div class="text-xs text-gray-500 mb-1">背景</div>
+                        <div class="text-sm text-gray-800 line-clamp-2">${escapeHtml(background)}</div>
+                    </div>
+                `);
+            }
+            
+            if (parts.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center text-gray-400 py-8">
+                        <p class="text-sm mb-2">补充你的本体信息，让分身更贴合你</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            container.innerHTML = `<div class="space-y-3">${parts.join('')}</div>`;
+        }
+        
+        // 打开本体人格详情 Drawer
+        function openProfileDrawer() {
+            if (!profile || Object.keys(profile).length === 0) {
+                showError('请先补充本体信息');
+                return;
+            }
+            
+            // 解析 profile 数据
+            let profileData = profile;
+            if (typeof profile === 'string') {
+                try {
+                    profileData = JSON.parse(profile);
+                } catch (e) {
+                    profileData = {};
+                }
+            }
+            
+            // 更新 Drawer 内容
+            renderProfileDrawer(profileData);
+            
+            // 显示 Drawer 和遮罩
+            const drawer = document.getElementById('profileDrawer');
+            const overlay = document.getElementById('drawerOverlay');
+            overlay.classList.remove('hidden');
+            setTimeout(() => {
+                drawer.classList.remove('translate-x-full');
+            }, 10);
+            document.body.style.overflow = 'hidden';
+        }
+        
+        // 关闭本体人格详情 Drawer
+        function closeProfileDrawer() {
+            const drawer = document.getElementById('profileDrawer');
+            const overlay = document.getElementById('drawerOverlay');
+            drawer.classList.add('translate-x-full');
+            setTimeout(() => {
+                overlay.classList.add('hidden');
+            }, 300);
+            document.body.style.overflow = '';
+        }
+        
+        // 从 Drawer 打开编辑 Modal
+        function openEditProfileModalFromDrawer() {
+            closeProfileDrawer();
+            setTimeout(() => {
+                showEditProfileModal(false); // false 表示只是修改信息，不触发生成
+            }, 300);
+        }
+        
+        // 渲染本体人格详情 Drawer
+        function renderProfileDrawer(profileData) {
+            // MBTI
+            const mbtiEl = document.getElementById('profileDrawerMbti');
+            const mbtiList = document.getElementById('profileDrawerMbtiText');
+            if (profileData.mbti) {
+                mbtiList.innerHTML = `
+                    <span class="inline-block px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm font-medium">
+                        ${escapeHtml(profileData.mbti)}
+                    </span>
+                `;
+                mbtiEl.classList.remove('hidden');
+            } else {
+                mbtiEl.classList.add('hidden');
+            }
+            
+            // 昵称
+            const nicknameEl = document.getElementById('profileDrawerNickname');
+            const nicknameText = document.getElementById('profileDrawerNicknameText');
+            if (profileData.nickname) {
+                nicknameText.textContent = profileData.nickname;
+                nicknameEl.classList.remove('hidden');
+            } else {
+                nicknameEl.classList.add('hidden');
+            }
+            
+            // 年龄
+            const ageEl = document.getElementById('profileDrawerAge');
+            const ageText = document.getElementById('profileDrawerAgeText');
+            if (profileData.age) {
+                ageText.textContent = profileData.age;
+                ageEl.classList.remove('hidden');
+            } else {
+                ageEl.classList.add('hidden');
+            }
+            
+            // 性别
+            const genderEl = document.getElementById('profileDrawerGender');
+            const genderText = document.getElementById('profileDrawerGenderText');
+            if (profileData.gender) {
+                const genderMap = { 'male': '男', 'female': '女', 'other': '其他' };
+                genderText.textContent = genderMap[profileData.gender] || profileData.gender;
+                genderEl.classList.remove('hidden');
+            } else {
+                genderEl.classList.add('hidden');
+            }
+            
+            // 职业
+            const occupationEl = document.getElementById('profileDrawerOccupation');
+            const occupationText = document.getElementById('profileDrawerOccupationText');
+            if (profileData.occupation || profileData.profession) {
+                occupationText.textContent = profileData.occupation || profileData.profession;
+                occupationEl.classList.remove('hidden');
+            } else {
+                occupationEl.classList.add('hidden');
+            }
+            
+            // 兴趣
+            const interestsEl = document.getElementById('profileDrawerInterests');
+            const interestsList = document.getElementById('profileDrawerInterestsList');
+            const hobbies = profileData.hobbies || profileData.interests;
+            const hobbyList = Array.isArray(hobbies) ? hobbies : (typeof hobbies === 'string' ? hobbies.split(/[,，]/).map(s => s.trim()) : []);
+            if (hobbyList.length > 0) {
+                interestsList.innerHTML = hobbyList.map(h => `
+                    <span class="inline-block px-2 py-0.5 bg-gray-100 text-gray-700 rounded text-xs">
+                        ${escapeHtml(h)}
+                    </span>
+                `).join('');
+                interestsEl.classList.remove('hidden');
+            } else {
+                interestsEl.classList.add('hidden');
+            }
+            
+            // 价值观
+            const valuesEl = document.getElementById('profileDrawerValues');
+            const valuesList = document.getElementById('profileDrawerValuesList');
+            const values = Array.isArray(profileData.values) ? profileData.values : (typeof profileData.values === 'string' ? profileData.values.split(/[,，]/).map(s => s.trim()) : []);
+            if (values.length > 0) {
+                valuesList.innerHTML = values.map(v => `
+                    <span class="inline-block px-3 py-1 bg-purple-100 text-purple-700 rounded-full text-xs">
+                        ${escapeHtml(v)}
+                    </span>
+                `).join('');
+                valuesEl.classList.remove('hidden');
+            } else {
+                valuesEl.classList.add('hidden');
+            }
+            
+            // 背景/简介
+            const descriptionEl = document.getElementById('profileDrawerDescription');
+            const descriptionText = document.getElementById('profileDrawerDescriptionText');
+            const description = profileData.background || profileData.summary || profileData.description;
+            if (description) {
+                descriptionText.textContent = description;
+                descriptionEl.classList.remove('hidden');
+            } else {
+                descriptionEl.classList.add('hidden');
+            }
+            
+            // 当前关注话题
+            const currentFocusTopicsEl = document.getElementById('profileDrawerCurrentFocusTopics');
+            const currentFocusTopicsList = document.getElementById('profileDrawerCurrentFocusTopicsList');
+            const currentFocusTopics = Array.isArray(profileData.current_focus_topics) ? profileData.current_focus_topics : [];
+            if (currentFocusTopics.length > 0) {
+                currentFocusTopicsList.innerHTML = currentFocusTopics.map(topic => `
+                    <span class="inline-block px-3 py-1 bg-indigo-100 text-indigo-700 rounded-full text-xs">
+                        ${escapeHtml(topic)}
+                    </span>
+                `).join('');
+                currentFocusTopicsEl.classList.remove('hidden');
+            } else {
+                currentFocusTopicsEl.classList.add('hidden');
+            }
+            
+            // 长期偏好
+            const longTermPreferencesEl = document.getElementById('profileDrawerLongTermPreferences');
+            const longTermPreferencesList = document.getElementById('profileDrawerLongTermPreferencesList');
+            const longTermPreferences = Array.isArray(profileData.long_term_preferences) ? profileData.long_term_preferences : [];
+            if (longTermPreferences.length > 0) {
+                longTermPreferencesList.innerHTML = longTermPreferences.map(pref => `
+                    <div class="text-sm text-gray-600 bg-gray-50 rounded-lg p-2">
+                        • ${escapeHtml(pref)}
+                    </div>
+                `).join('');
+                longTermPreferencesEl.classList.remove('hidden');
+            } else {
+                longTermPreferencesEl.classList.add('hidden');
+            }
+        }
+        
+        // HTML 转义
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+        
+        // 加载 Personas
+        async function loadPersonas() {
+            try {
+                const response = await fetch(API_PERSONAS);
+                if (response.ok) {
+                    const data = await response.json();
+                    console.log('[loadPersonas] Raw API response:', data);
+                    if (data.personas && Array.isArray(data.personas)) {
+                        console.log('[loadPersonas] Found', data.personas.length, 'personas');
+                        personas = data.personas.map(p => {
+                            // 解析 personaJson（可能是字符串或对象）
+                            let json = {};
+                            if (p.personaJson) {
+                                if (typeof p.personaJson === 'string') {
+                                    try {
+                                        json = JSON.parse(p.personaJson);
+                                    } catch (e) {
+                                        console.warn('Failed to parse personaJson for personaId=' + (p.personaId || p.persona_id), e);
+                                        json = {};
+                                    }
+                                } else {
+                                    json = p.personaJson;
+                                }
+                            }
+                            
+                            // 调试：打印原始数据
+                            const personaId = p.personaId || p.persona_id;
+                            const avatarUrl = p.avatarUrl || p.avatar_url || json.avatarUrl || json.avatar_url;
+                            
+                            // 详细调试日志（仅对前几个或包含avatarUrl的persona）
+                            if (personas.length < 3 || avatarUrl) {
+                                console.log(`[loadPersonas] Processing persona ${personaId}:`);
+                                console.log('  - p.avatarUrl:', p.avatarUrl);
+                                console.log('  - p.avatar_url:', p.avatar_url);
+                                console.log('  - json.avatarUrl:', json.avatarUrl);
+                                console.log('  - json.avatar_url:', json.avatar_url);
+                                console.log('  - Final avatarUrl:', avatarUrl);
+                            }
+                            
+                            return {
+                                personaId: personaId,
+                                mbti: p.mbti || json.mbti || personaId,
+                                // avatarUrl 可能在后端返回的顶层字段，也可能在 personaJson 中
+                                avatarUrl: avatarUrl,
+                                // 兼容字段
+                                displayName: p.displayName || p.display_name || json.displayName || json.display_name || json.identity || json.roleTitle || personaId,
+                                tagline: p.tagline || json.oneLineTagline || json.one_line_tagline || json.tagline,
+                                // 必填字段
+                                traits: p.traits || json.traits || [],
+                                communicationStyle: p.communicationStyle || p.communication_style || json.communicationStyle || json.communication_style,
+                                values: p.values || json.values || [],
+                                conversationRules: p.conversationRules || p.conversation_rules || json.conversation_rules || json.conversationRules || [],
+                                // 强烈建议输出字段
+                                roleTitle: p.roleTitle || p.role_title || json.roleTitle || json.role_title,
+                                identity: p.identity || json.identity,
+                                oneLineTagline: p.oneLineTagline || p.one_line_tagline || json.oneLineTagline || json.one_line_tagline,
+                                signatureHabits: p.signatureHabits || p.signature_habits || json.signatureHabits || json.signature_habits || [],
+                                strengths: p.strengths || json.strengths || [],
+                                blindSpots: p.blindSpots || p.blind_spots || json.blindSpots || json.blind_spots || [],
+                                triggers: p.triggers || json.triggers || [],
+                                topics: p.topics || json.topics || []
+                            };
+                        });
+                        
+                        renderPersonas();
+                        updateGenerateButton();
+                    }
+                } else {
+                    personas = [];
+                    renderPersonas();
+                    updateGenerateButton();
+                }
+            } catch (error) {
+                console.error('Failed to load personas:', error);
+                personas = [];
+                renderPersonas();
+                updateGenerateButton();
+            }
+        }
+        
+        // 渲染 Personas Grid
+        function renderPersonas() {
+            const container = document.getElementById('personasGrid');
+            const countElement = document.getElementById('personaCount');
+            
+            if (!container) {
+                console.warn('Personas grid container not found');
+                return;
+            }
+            
+            // 更新标题中的数量
+            if (countElement) {
+                countElement.textContent = `（${personas.length}）`;
+            }
+            
+            if (personas.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center text-gray-400 py-12 col-span-full">
+                        <p class="text-lg">暂无分身</p>
+                        <p class="text-sm mt-2">点击"生成分身"按钮开始创建</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            container.innerHTML = personas.map(p => {
+                const isSelected = selected.has(p.personaId);
+                
+                                // 生成一句话简介：优先使用 one_line_tagline，其次 communication_style，最后 tagline，取前 12-16 字
+                                let brief = '';
+                                if (p.oneLineTagline) {
+                                    brief = p.oneLineTagline.substring(0, 16);
+                                } else if (p.communicationStyle) {
+                                    brief = p.communicationStyle.substring(0, 16);
+                                } else if (p.tagline) {
+                                    brief = p.tagline.substring(0, 16);
+                                } else {
+                                    brief = '点击选择此分身';
+                                }
+                
+                return `
+                    <div 
+                        class="persona-card h-32 p-3 border-2 rounded-lg cursor-pointer transition-all flex flex-col relative ${
+                            isSelected 
+                                ? 'ring-2 ring-purple-500 bg-purple-50 border-purple-500' 
+                                : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50 hover:shadow-sm'
+                        }"
+                        data-persona-id="${p.personaId}"
+                    >
+                        <!-- Checkbox: 群聊多选 -->
+                        <div class="absolute top-2 right-2 z-10" onclick="event.stopPropagation()">
+                            <input 
+                                type="checkbox" 
+                                class="w-4 h-4 text-purple-600 border-gray-300 rounded focus:ring-purple-500"
+                                ${isSelected ? 'checked' : ''}
+                                onchange="handlePersonaCheckboxChange('${p.personaId}', this.checked)"
+                            />
+                            </div>
+                        
+                        <!-- Persona ID (MBTI) -->
+                        <div class="font-bold text-base text-gray-800 mb-2 pr-6">${p.personaId}</div>
+                        
+                        <!-- 一句话简介 -->
+                        <div class="text-xs text-gray-600 line-clamp-2 flex-1">${escapeHtml(brief)}</div>
+                    </div>
+                `;
+            }).join('');
+            
+            // 绑定点击事件（点击卡片主体，非checkbox）
+            container.querySelectorAll('.persona-card').forEach(card => {
+                card.addEventListener('click', function(e) {
+                    // 如果点击的是checkbox或其父容器，不触发onPersonaSelect
+                    if (e.target.type === 'checkbox' || e.target.closest('input[type="checkbox"]')) {
+                        return;
+                    }
+                    const personaId = card.dataset.personaId;
+                    onPersonaSelect(personaId);
+                });
+            });
+        }
+        
+        // 当前选中的 Persona（用于 Drawer）
+        let currentPersona = null;
+        
+        // 处理 Persona 选择（点击卡片主体时触发）
+        function onPersonaSelect(personaId) {
+            // 校验：确保点击的 personaId 在 personas 中
+            const validPersonaIds = personas.map(p => p.personaId);
+            if (!validPersonaIds.includes(personaId)) {
+                // 检查是否为本体人格
+                let profileData = profile;
+                if (typeof profile === 'string') {
+                    try {
+                        profileData = JSON.parse(profile);
+                    } catch (e) {
+                        profileData = {};
+                    }
+                }
+                const coreMbti = profileData.mbti;
+                
+                if (personaId === coreMbti) {
+                    showError(`该人格（${personaId}）为本体人格，不参与分身对话`);
+                } else {
+                    showError(`该人格（${personaId}）不存在`);
+                }
+                return;
+            }
+            
+            // 找到对应的 persona 对象
+            const persona = personas.find(p => p.personaId === personaId);
+            if (!persona) {
+                showError(`找不到该人格（${personaId}）`);
+                return;
+            }
+            
+            // 打开 Drawer
+            openPersonaDrawer(persona);
+        }
+        
+        // 打开 Persona Drawer
+        function openPersonaDrawer(persona) {
+            currentPersona = persona;
+            // 更新头像
+            const avatarElement = document.getElementById('drawerAvatar');
+            const avatarText = document.getElementById('drawerAvatarText');
+            const avatarImage = document.getElementById('drawerAvatarImage');
+            const generateAvatarBtn = document.getElementById('generateAvatarBtn');
+            
+            // 调试：打印persona数据
+            console.log('[openPersonaDrawer] persona:', persona);
+            console.log('[openPersonaDrawer] avatarUrl:', persona.avatarUrl);
+            
+            if (persona.avatarUrl) {
+                // 显示头像图片
+                const avatarUrlEscaped = escapeHtml(persona.avatarUrl);
+                console.log('[openPersonaDrawer] Setting avatar image src to:', avatarUrlEscaped);
+                avatarImage.src = avatarUrlEscaped;
+                avatarImage.classList.remove('hidden');
+                avatarText.classList.add('hidden');
+                avatarElement.style.backgroundImage = '';
+                // 更新按钮文本
+                generateAvatarBtn.querySelector('#generateAvatarBtnText').textContent = '重新生成头像';
+                
+                // 监听图片加载错误
+                avatarImage.onerror = function() {
+                    console.error('[openPersonaDrawer] Failed to load avatar image:', avatarUrlEscaped);
+                    // 如果图片加载失败，显示占位符
+                    avatarImage.classList.add('hidden');
+                    avatarText.classList.remove('hidden');
+                    avatarText.textContent = persona.personaId ? persona.personaId.charAt(0) : 'P';
+                };
+                
+                // 监听图片加载成功
+                avatarImage.onload = function() {
+                    console.log('[openPersonaDrawer] Avatar image loaded successfully:', avatarUrlEscaped);
+                };
+            } else {
+                // 显示占位符
+                avatarImage.classList.add('hidden');
+                avatarText.classList.remove('hidden');
+                avatarElement.style.backgroundImage = '';
+                avatarText.textContent = persona.personaId ? persona.personaId.charAt(0) : 'P';
+                // 更新按钮文本
+                generateAvatarBtn.querySelector('#generateAvatarBtnText').textContent = '生成头像';
+            }
+            
+            // 更新 Persona ID + DisplayName
+            document.getElementById('drawerPersonaId').textContent = persona.personaId || '未知';
+            document.getElementById('drawerDisplayName').textContent = persona.displayName || '';
+            
+            // 更新 Role Title
+            const roleTitleEl = document.getElementById('drawerRoleTitle');
+            const roleTitleText = document.getElementById('drawerRoleTitleText');
+            if (persona.roleTitle) {
+                roleTitleText.textContent = persona.roleTitle;
+                roleTitleEl.classList.remove('hidden');
+            } else {
+                roleTitleEl.classList.add('hidden');
+            }
+            
+            // 更新 Identity
+            const identityEl = document.getElementById('drawerIdentity');
+            const identityText = document.getElementById('drawerIdentityText');
+            if (persona.identity) {
+                identityText.textContent = persona.identity;
+                identityEl.classList.remove('hidden');
+            } else {
+                identityEl.classList.add('hidden');
+            }
+            
+            // 更新 One Line Tagline
+            const oneLineTaglineEl = document.getElementById('drawerOneLineTagline');
+            const oneLineTaglineText = document.getElementById('drawerOneLineTaglineText');
+            if (persona.oneLineTagline) {
+                oneLineTaglineText.textContent = persona.oneLineTagline;
+                oneLineTaglineEl.classList.remove('hidden');
+            } else {
+                oneLineTaglineEl.classList.add('hidden');
+            }
+            
+            // 更新 Traits
+            const traitsList = document.getElementById('drawerTraitsList');
+            traitsList.innerHTML = '';
+            if (persona.traits && Array.isArray(persona.traits) && persona.traits.length > 0) {
+                persona.traits.forEach(trait => {
+                    const tag = document.createElement('span');
+                    tag.className = 'px-3 py-1 bg-purple-100 text-purple-700 text-xs rounded-full';
+                    tag.textContent = escapeHtml(trait);
+                    traitsList.appendChild(tag);
+                });
+            } else {
+                traitsList.innerHTML = '<span class="text-xs text-gray-400">暂无特征</span>';
+            }
+            
+            // 更新 Communication Style
+            const communicationStyleText = document.getElementById('drawerCommunicationStyleText');
+            if (persona.communicationStyle) {
+                communicationStyleText.textContent = persona.communicationStyle;
+                document.getElementById('drawerCommunicationStyle').classList.remove('hidden');
+            } else {
+                document.getElementById('drawerCommunicationStyle').classList.add('hidden');
+            }
+            
+            // 更新 Values
+            const valuesEl = document.getElementById('drawerValues');
+            const valuesList = document.getElementById('drawerValuesList');
+            valuesList.innerHTML = '';
+            if (persona.values && Array.isArray(persona.values) && persona.values.length > 0) {
+                persona.values.forEach(value => {
+                    const tag = document.createElement('span');
+                    tag.className = 'px-3 py-1 bg-blue-100 text-blue-700 text-xs rounded-full';
+                    tag.textContent = escapeHtml(value);
+                    valuesList.appendChild(tag);
+                });
+                valuesEl.classList.remove('hidden');
+            } else {
+                valuesEl.classList.add('hidden');
+            }
+            
+            // 更新 Signature Habits
+            const signatureHabitsEl = document.getElementById('drawerSignatureHabits');
+            const signatureHabitsList = document.getElementById('drawerSignatureHabitsList');
+            signatureHabitsList.innerHTML = '';
+            if (persona.signatureHabits && Array.isArray(persona.signatureHabits) && persona.signatureHabits.length > 0) {
+                persona.signatureHabits.forEach(habit => {
+                    const item = document.createElement('div');
+                    item.className = 'text-sm text-gray-600 bg-gray-50 rounded-lg p-2';
+                    item.textContent = '• ' + escapeHtml(habit);
+                    signatureHabitsList.appendChild(item);
+                });
+                signatureHabitsEl.classList.remove('hidden');
+            } else {
+                signatureHabitsEl.classList.add('hidden');
+            }
+            
+            // 更新 Strengths
+            const strengthsEl = document.getElementById('drawerStrengths');
+            const strengthsList = document.getElementById('drawerStrengthsList');
+            strengthsList.innerHTML = '';
+            if (persona.strengths && Array.isArray(persona.strengths) && persona.strengths.length > 0) {
+                persona.strengths.forEach(strength => {
+                    const item = document.createElement('div');
+                    item.className = 'text-sm text-gray-600 bg-green-50 rounded-lg p-2';
+                    item.textContent = '✓ ' + escapeHtml(strength);
+                    strengthsList.appendChild(item);
+                });
+                strengthsEl.classList.remove('hidden');
+            } else {
+                strengthsEl.classList.add('hidden');
+            }
+            
+            // 更新 Blind Spots
+            const blindSpotsEl = document.getElementById('drawerBlindSpots');
+            const blindSpotsList = document.getElementById('drawerBlindSpotsList');
+            blindSpotsList.innerHTML = '';
+            if (persona.blindSpots && Array.isArray(persona.blindSpots) && persona.blindSpots.length > 0) {
+                persona.blindSpots.forEach(spot => {
+                    const item = document.createElement('div');
+                    item.className = 'text-sm text-gray-600 bg-yellow-50 rounded-lg p-2';
+                    item.textContent = '⚠ ' + escapeHtml(spot);
+                    blindSpotsList.appendChild(item);
+                });
+                blindSpotsEl.classList.remove('hidden');
+            } else {
+                blindSpotsEl.classList.add('hidden');
+            }
+            
+            // 更新 Triggers
+            const triggersEl = document.getElementById('drawerTriggers');
+            const triggersList = document.getElementById('drawerTriggersList');
+            triggersList.innerHTML = '';
+            if (persona.triggers && Array.isArray(persona.triggers) && persona.triggers.length > 0) {
+                persona.triggers.forEach(trigger => {
+                    const item = document.createElement('div');
+                    item.className = 'text-sm text-gray-600 bg-orange-50 rounded-lg p-2';
+                    item.textContent = '⚡ ' + escapeHtml(trigger);
+                    triggersList.appendChild(item);
+                });
+                triggersEl.classList.remove('hidden');
+            } else {
+                triggersEl.classList.add('hidden');
+            }
+            
+            // 更新 Topics
+            const topicsEl = document.getElementById('drawerTopics');
+            const topicsList = document.getElementById('drawerTopicsList');
+            topicsList.innerHTML = '';
+            if (persona.topics && Array.isArray(persona.topics) && persona.topics.length > 0) {
+                persona.topics.forEach(topic => {
+                    const tag = document.createElement('span');
+                    tag.className = 'px-3 py-1 bg-indigo-100 text-indigo-700 text-xs rounded-full';
+                    tag.textContent = escapeHtml(topic);
+                    topicsList.appendChild(tag);
+                });
+                topicsEl.classList.remove('hidden');
+            } else {
+                topicsEl.classList.add('hidden');
+            }
+            
+            // 更新 Conversation Rules
+            const conversationRulesEl = document.getElementById('drawerConversationRules');
+            const conversationRulesList = document.getElementById('drawerConversationRulesList');
+            conversationRulesList.innerHTML = '';
+            if (persona.conversationRules && Array.isArray(persona.conversationRules) && persona.conversationRules.length > 0) {
+                persona.conversationRules.forEach(rule => {
+                    const item = document.createElement('div');
+                    item.className = 'text-sm text-gray-600 bg-gray-50 rounded-lg p-2';
+                    item.textContent = '• ' + escapeHtml(rule);
+                    conversationRulesList.appendChild(item);
+                });
+                conversationRulesEl.classList.remove('hidden');
+            } else {
+                conversationRulesEl.classList.add('hidden');
+            }
+            
+            // 显示 Drawer 和遮罩
+            const drawer = document.getElementById('personaDrawer');
+            const overlay = document.getElementById('drawerOverlay');
+            overlay.classList.remove('hidden');
+            // 使用 setTimeout 确保遮罩先显示，再显示 Drawer
+            setTimeout(() => {
+                drawer.classList.remove('translate-x-full');
+            }, 10);
+            document.body.style.overflow = 'hidden'; // 禁止背景滚动
+        }
+        
+        // 关闭 Persona Drawer
+        function closePersonaDrawer() {
+            const drawer = document.getElementById('personaDrawer');
+            const overlay = document.getElementById('drawerOverlay');
+            drawer.classList.add('translate-x-full');
+            // 延迟隐藏遮罩，确保动画完成
+            setTimeout(() => {
+                overlay.classList.add('hidden');
+            }, 300);
+            document.body.style.overflow = ''; // 恢复背景滚动
+            currentPersona = null;
+        }
+        
+        // 打开头像生成 Modal
+        function openAvatarGenerateModal() {
+            if (!currentPersona) {
+                showError('请先选择一个分身');
+                return;
+            }
+            
+            // 如果已存在头像，弹出确认对话框
+            if (currentPersona.avatarUrl) {
+                if (!confirm('该人格已存在头像，是否重新生成？')) {
+                    return;
+                }
+            }
+            
+            // 重置表单
+            document.getElementById('avatarStyle').value = '通用';
+            document.getElementById('customStyle').value = '';
+            document.getElementById('customStyleContainer').classList.add('hidden');
+            document.getElementById('additionalRequirement').value = '';
+            document.getElementById('referenceImageUrl').value = '';
+            
+            // 显示 Modal
+            document.getElementById('avatarGenerateModal').classList.remove('hidden');
+        }
+        
+        // 关闭头像生成 Modal
+        function closeAvatarGenerateModal() {
+            document.getElementById('avatarGenerateModal').classList.add('hidden');
+        }
+        
+        // 处理风格选择变化
+        function handleStyleChange() {
+            const styleSelect = document.getElementById('avatarStyle');
+            const customStyleContainer = document.getElementById('customStyleContainer');
+            
+            if (styleSelect.value === '其他') {
+                customStyleContainer.classList.remove('hidden');
+            } else {
+                customStyleContainer.classList.add('hidden');
+            }
+        }
+        
+        // 生成头像
+        async function generateAvatar() {
+            if (!currentPersona) {
+                showError('请先选择一个分身');
+                return;
+            }
+            
+            const styleSelect = document.getElementById('avatarStyle');
+            const customStyleInput = document.getElementById('customStyle');
+            const additionalRequirement = document.getElementById('additionalRequirement').value.trim();
+            const referenceImageUrl = document.getElementById('referenceImageUrl').value.trim();
+            
+            // 确定风格
+            let style = styleSelect.value;
+            if (style === '其他') {
+                style = customStyleInput.value.trim();
+                if (!style) {
+                    showError('请输入自定义风格');
+                    return;
+                }
+            }
+            
+            // 禁用提交按钮
+            const submitBtn = document.getElementById('submitAvatarGenerateBtn');
+            const submitBtnText = document.getElementById('submitAvatarGenerateBtnText');
+            submitBtn.disabled = true;
+            submitBtnText.textContent = '生成中...';
+            
+            try {
+                // 构建请求参数
+                const params = new URLSearchParams();
+                params.append('style', style);
+                if (additionalRequirement) {
+                    params.append('additionalRequirement', additionalRequirement);
+                }
+                if (referenceImageUrl) {
+                    params.append('referenceImageUrl', referenceImageUrl);
+                }
+                
+                // 调用API
+                const response = await fetch(`${API_PERSONAS}/${currentPersona.personaId}/avatar?${params.toString()}`, {
+                    method: 'POST',
+                    credentials: 'include'
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok && data.success) {
+                    showSuccess('头像生成成功！');
+                    
+                    // 更新personas数组中的对应persona（重要：确保数据同步）
+                    const personaIndex = personas.findIndex(p => p.personaId === currentPersona.personaId);
+                    if (personaIndex !== -1) {
+                        personas[personaIndex].avatarUrl = data.imageUrl;
+                    }
+                    
+                    // 更新当前persona的头像URL
+                    currentPersona.avatarUrl = data.imageUrl;
+                    
+                    // 更新drawer中的头像显示
+                    const avatarImage = document.getElementById('drawerAvatarImage');
+                    const avatarText = document.getElementById('drawerAvatarText');
+                    const generateAvatarBtn = document.getElementById('generateAvatarBtn');
+                    
+                    avatarImage.src = escapeHtml(data.imageUrl);
+                    avatarImage.classList.remove('hidden');
+                    avatarText.classList.add('hidden');
+                    generateAvatarBtn.querySelector('#generateAvatarBtnText').textContent = '重新生成头像';
+                    
+                    // 刷新personas列表（重新加载，确保从服务器获取最新数据）
+                    await loadPersonas();
+                    
+                    // 重新打开drawer以显示更新后的头像（因为loadPersonas可能更新了personas数组）
+                    const updatedPersona = personas.find(p => p.personaId === currentPersona.personaId);
+                    if (updatedPersona) {
+                        // 确保avatarUrl已更新
+                        updatedPersona.avatarUrl = data.imageUrl;
+                        openPersonaDrawer(updatedPersona);
+                    } else {
+                        // 如果找不到，使用currentPersona
+                        openPersonaDrawer(currentPersona);
+                    }
+                    
+                    // 关闭Modal
+                    closeAvatarGenerateModal();
+                } else {
+                    showError(data.message || '头像生成失败');
+                }
+            } catch (error) {
+                console.error('Failed to generate avatar:', error);
+                showError('头像生成失败：' + error.message);
+            } finally {
+                // 恢复提交按钮
+                submitBtn.disabled = false;
+                submitBtnText.textContent = '生成头像';
+            }
+        }
+        
+        
+        // 进入单聊
+        async function enterSingleChat() {
+            if (!currentPersona || !currentPersona.personaId) {
+                showError('请先选择一个分身');
+                return;
+            }
+            
+            const personaId = currentPersona.personaId;
+            
+            // 关闭 Drawer
+            closePersonaDrawer();
+            
+            // 创建单聊会话并跳转
+                const conversationId = await createConversation('single', [personaId]);
+                if (conversationId) {
+                    window.location.href = `/chat?conversationId=${conversationId}`;
+                }
+            }
+        
+        // 点击遮罩层关闭 Drawer
+        document.addEventListener('DOMContentLoaded', function() {
+            const overlay = document.getElementById('drawerOverlay');
+            if (overlay) {
+                overlay.addEventListener('click', function() {
+                    // 检查哪个 drawer 是打开的
+                    const personaDrawer = document.getElementById('personaDrawer');
+                    const profileDrawer = document.getElementById('profileDrawer');
+                    if (!personaDrawer.classList.contains('translate-x-full')) {
+                        closePersonaDrawer();
+                    } else if (!profileDrawer.classList.contains('translate-x-full')) {
+                        closeProfileDrawer();
+                    }
+                });
+            }
+        });
+        
+        // 处理 Checkbox 变化（群聊多选）
+        function handlePersonaCheckboxChange(personaId, checked) {
+            if (checked) {
+                selected.add(personaId);
+            } else {
+                selected.delete(personaId);
+            }
+            renderPersonas();
+            updatePersonaToolbar();
+        }
+        
+        // 更新生成按钮
+        function updateGenerateButton() {
+            const btn = document.getElementById('generatePersonasBtn');
+            const btnText = document.getElementById('generateBtnText');
+            const btnLoading = document.getElementById('generateBtnLoading');
+            
+            if (loadingGenerate) {
+                btn.disabled = true;
+                btnText.classList.add('hidden');
+                btnLoading.classList.remove('hidden');
+            } else {
+                btn.disabled = false;
+                btnText.classList.remove('hidden');
+                btnLoading.classList.add('hidden');
+                
+                if (personas.length >= 15) {
+                    btnText.textContent = '重新生成';
+                } else {
+                    btnText.textContent = '生成分身';
+                }
+            }
+        }
+        
+        // 更新分身矩阵工具条
+        function updatePersonaToolbar() {
+            const selectModeBtn = document.getElementById('selectModeBtn');
+            const selectedCountChip = document.getElementById('selectedCountChip');
+            const selectedCountText = document.getElementById('selectedCountText');
+            const clearSelectionBtn = document.getElementById('clearSelectionBtn');
+            const startGroupChatBtn = document.getElementById('startGroupChatBtn');
+            const count = selected.size;
+            
+            // 更新多选按钮样式
+            if (selectMode) {
+                selectModeBtn.textContent = '取消多选';
+                selectModeBtn.classList.remove('bg-white', 'border-gray-300');
+                selectModeBtn.classList.add('bg-slate-900', 'text-white', 'border-slate-900');
+            } else {
+                selectModeBtn.textContent = '多选';
+                selectModeBtn.classList.remove('bg-slate-900', 'text-white', 'border-slate-900');
+                selectModeBtn.classList.add('bg-white', 'border-gray-300');
+            }
+            
+            // 更新已选数量 chip
+            if (selectMode) {
+                selectedCountChip.classList.remove('hidden');
+                selectedCountText.textContent = count;
+            } else {
+                selectedCountChip.classList.add('hidden');
+            }
+            
+            // 更新清空按钮
+            if (selectMode && count > 0) {
+                clearSelectionBtn.classList.remove('hidden');
+            } else {
+                clearSelectionBtn.classList.add('hidden');
+            }
+            
+            // 更新开始群聊按钮
+            if (count >= 2) {
+                startGroupChatBtn.classList.remove('hidden');
+            } else {
+                startGroupChatBtn.classList.add('hidden');
+            }
+        }
+        
+        
+        // 生成 Personas
+        async function handleGenerate() {
+            if (loadingGenerate) return;
+            
+            // 如果已有分身（重新生成场景），直接使用当前 profile 重新生成
+            if (personas.length >= 15) {
+                // 确认是否重新生成
+                if (!confirm('重新生成将覆盖现有的15个分身，是否继续？')) {
+                    return;
+                }
+                // 直接调用生成函数
+                await executeGenerate();
+            } else {
+                // 首次生成场景，先弹出表单让用户填写信息
+                showEditProfileModal(true); // true 表示这是生成分身触发的
+            }
+        }
+        
+        // 实际执行生成（在表单保存后调用）
+        async function executeGenerate() {
+            if (loadingGenerate) return;
+            
+            loadingGenerate = true;
+            updateGenerateButton();
+            hideError();
+            
+            try {
+                // 构建 profilePatch（从当前 profile 中提取）
+                let profilePatch = {};
+                let profileData = profile;
+                if (typeof profile === 'string') {
+                    try {
+                        profileData = JSON.parse(profile);
+                    } catch (e) {
+                        profileData = {};
+                    }
+                }
+                // 提取关键字段作为 profilePatch
+                if (profileData.mbti) profilePatch.mbti = profileData.mbti;
+                if (profileData.occupation || profileData.profession) profilePatch.occupation = profileData.occupation || profileData.profession;
+                if (profileData.hobbies || profileData.interests) profilePatch.hobbies = profileData.hobbies || profileData.interests;
+                if (profileData.values) profilePatch.values = profileData.values;
+                if (profileData.background || profileData.summary || profileData.description) {
+                    profilePatch.description = profileData.background || profileData.summary || profileData.description;
+                }
+                if (profileData.age) profilePatch.age = profileData.age;
+                if (profileData.gender) profilePatch.gender = profileData.gender;
+                
+                const response = await fetch(`${API_PERSONAS}/generate`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',  // 包含Cookie，确保Session能够传递
+                    body: JSON.stringify({ profilePatch })
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    
+                    // 使用返回的 profile 更新左栏
+                    if (data.profile) {
+                        profile = data.profile;
+                        renderProfile();
+                    }
+                    
+                    // 使用返回的 personas 更新中栏
+                    if (data.personas && Array.isArray(data.personas)) {
+                        personas = data.personas.map(p => {
+                            // 解析 personaJson（可能是字符串或对象）
+                            let json = {};
+                            if (p.personaJson) {
+                                if (typeof p.personaJson === 'string') {
+                                    try {
+                                        json = JSON.parse(p.personaJson);
+                                    } catch (e) {
+                                        console.warn('Failed to parse personaJson for personaId=' + (p.personaId || p.persona_id), e);
+                                        json = {};
+                                    }
+                                } else {
+                                    json = p.personaJson;
+                                }
+                            }
+                            
+                            // 调试：打印原始数据
+                            const personaId = p.personaId || p.persona_id;
+                            const avatarUrl = p.avatarUrl || p.avatar_url || json.avatarUrl || json.avatar_url;
+                            
+                            // 详细调试日志（仅对前几个或包含avatarUrl的persona）
+                            if (personas.length < 3 || avatarUrl) {
+                                console.log(`[loadPersonas] Processing persona ${personaId}:`);
+                                console.log('  - p.avatarUrl:', p.avatarUrl);
+                                console.log('  - p.avatar_url:', p.avatar_url);
+                                console.log('  - json.avatarUrl:', json.avatarUrl);
+                                console.log('  - json.avatar_url:', json.avatar_url);
+                                console.log('  - Final avatarUrl:', avatarUrl);
+                            }
+                            
+                            return {
+                                personaId: personaId,
+                                mbti: p.mbti || json.mbti || personaId,
+                                // avatarUrl 可能在后端返回的顶层字段，也可能在 personaJson 中
+                                avatarUrl: avatarUrl,
+                                // 兼容字段
+                                displayName: p.displayName || p.display_name || json.displayName || json.display_name || json.identity || json.roleTitle || personaId,
+                                tagline: p.tagline || json.oneLineTagline || json.one_line_tagline || json.tagline,
+                                // 必填字段
+                                traits: p.traits || json.traits || [],
+                                communicationStyle: p.communicationStyle || p.communication_style || json.communicationStyle || json.communication_style,
+                                values: p.values || json.values || [],
+                                conversationRules: p.conversationRules || p.conversation_rules || json.conversation_rules || json.conversationRules || [],
+                                // 强烈建议输出字段
+                                roleTitle: p.roleTitle || p.role_title || json.roleTitle || json.role_title,
+                                identity: p.identity || json.identity,
+                                oneLineTagline: p.oneLineTagline || p.one_line_tagline || json.oneLineTagline || json.one_line_tagline,
+                                signatureHabits: p.signatureHabits || p.signature_habits || json.signatureHabits || json.signature_habits || [],
+                                strengths: p.strengths || json.strengths || [],
+                                blindSpots: p.blindSpots || p.blind_spots || json.blindSpots || json.blind_spots || [],
+                                triggers: p.triggers || json.triggers || [],
+                                topics: p.topics || json.topics || []
+                            };
+                        });
+                        renderPersonas();
+                    }
+                    
+                    // 刷新会话列表（可选）
+                    await loadConversations();
+                } else {
+                    const error = await response.json();
+                    showError(error.message || '生成分身失败');
+                }
+            } catch (error) {
+                console.error('Failed to generate personas:', error);
+                showError('生成分身失败：网络错误');
+            } finally {
+                loadingGenerate = false;
+                updateGenerateButton();
+            }
+        }
+        
+        // 切换多选模式
+        function toggleSelectMode() {
+            selectMode = !selectMode;
+            if (!selectMode) {
+                // 退出多选时清空选中
+                selected.clear();
+            }
+            renderPersonas();
+            updatePersonaToolbar();
+        }
+        
+        // 清空选中
+        function clearSelection() {
+            selected.clear();
+            renderPersonas();
+            updatePersonaToolbar();
+        }
+        
+        // 开始群聊
+        async function handleStartGroupChat() {
+            if (selected.size < 2) {
+                showError('请至少选择2个分身');
+                return;
+            }
+            
+            // 校验：确保选中的 personaId 都在 personas 中
+            const validPersonaIds = personas.map(p => p.personaId);
+            const selectedIds = Array.from(selected);
+            const invalidPersonaIds = selectedIds.filter(id => !validPersonaIds.includes(id));
+            
+            if (invalidPersonaIds.length > 0) {
+                // 检查是否为本体人格
+                let profileData = profile;
+                if (typeof profile === 'string') {
+                    try {
+                        profileData = JSON.parse(profile);
+                    } catch (e) {
+                        profileData = {};
+                    }
+                }
+                const coreMbti = profileData.mbti;
+                
+                const corePersonaIds = invalidPersonaIds.filter(id => id === coreMbti);
+                if (corePersonaIds.length > 0) {
+                    showError(`该人格（${corePersonaIds.join(', ')}）为本体人格，不参与分身对话`);
+                } else {
+                    showError(`该人格（${invalidPersonaIds.join(', ')}）不存在`);
+                }
+                // 清空无效的选中项
+                invalidPersonaIds.forEach(id => selected.delete(id));
+                renderPersonas();
+                updatePersonaToolbar();
+                return;
+            }
+            
+            if (selectedIds.length < 2) {
+                showError('请至少选择2个分身');
+                return;
+            }
+            
+            const conversationId = await createConversation('group', selectedIds);
+            if (conversationId) {
+                // 清空选中状态
+                selected.clear();
+                selectMode = false;
+                renderPersonas();
+                updatePersonaToolbar();
+                
+                // 跳转到聊天页面
+                window.location.href = `/chat?conversationId=${conversationId}`;
+            }
+        }
+        
+        // 显示/隐藏编辑 Profile Modal
+        // isForGenerate: true 表示这是为了生成分身而打开的，false 表示只是修改信息
+        function showEditProfileModal(isForGenerate = false) {
+            // 存储标志，用于 saveProfile 函数判断
+            document.getElementById('editProfileModal').dataset.isForGenerate = isForGenerate ? 'true' : 'false';
+            
+            // 填充表单（保留已有内容）
+            let profileData = profile;
+            if (typeof profile === 'string') {
+                try {
+                    profileData = JSON.parse(profile);
+                } catch (e) {
+                    profileData = {};
+                }
+            }
+            
+            document.getElementById('profileMbti').value = profileData.mbti || '';
+            document.getElementById('profileNickname').value = profileData.nickname || '';
+            document.getElementById('profileAge').value = profileData.age || '';
+            document.getElementById('profileGender').value = profileData.gender || '';
+            document.getElementById('profileOccupation').value = profileData.occupation || profileData.profession || '';
+            
+            // 处理兴趣（hobbies 或 interests）
+            const hobbies = profileData.hobbies || profileData.interests;
+            if (Array.isArray(hobbies)) {
+                document.getElementById('profileInterests').value = hobbies.join(', ');
+            } else if (typeof hobbies === 'string') {
+                document.getElementById('profileInterests').value = hobbies;
+            } else {
+                document.getElementById('profileInterests').value = '';
+            }
+            
+            // 处理价值观（values）
+            if (Array.isArray(profileData.values)) {
+                document.getElementById('profileValues').value = profileData.values.join(', ');
+            } else if (typeof profileData.values === 'string') {
+                document.getElementById('profileValues').value = profileData.values;
+            } else {
+                document.getElementById('profileValues').value = '';
+            }
+            
+            // 处理背景（background, summary 或 description）
+            document.getElementById('profileSummary').value = profileData.background || profileData.summary || profileData.description || '';
+            
+            document.getElementById('editProfileModal').classList.remove('hidden');
+        }
+        
+        function hideEditProfileModal() {
+            document.getElementById('editProfileModal').classList.add('hidden');
+        }
+        
+        // 保存 Profile（更新到后端）
+        async function saveProfile(e) {
+            e.preventDefault();
+            
+            const mbti = document.getElementById('profileMbti').value.trim();
+            if (!mbti) {
+                showError('MBTI 是必填项');
+                return;
+            }
+            
+            // 检查是否是为了生成分身而打开的
+            const isForGenerate = document.getElementById('editProfileModal').dataset.isForGenerate === 'true';
+            
+            const profileData = {
+                mbti: mbti,
+                nickname: document.getElementById('profileNickname').value.trim(),
+                age: document.getElementById('profileAge').value.trim(),
+                gender: document.getElementById('profileGender').value.trim(),
+                occupation: document.getElementById('profileOccupation').value.trim(),
+                profession: document.getElementById('profileOccupation').value.trim(), // 同时设置 occupation 和 profession
+                hobbies: document.getElementById('profileInterests').value.split(',').map(s => s.trim()).filter(s => s),
+                interests: document.getElementById('profileInterests').value.split(',').map(s => s.trim()).filter(s => s),
+                values: document.getElementById('profileValues').value.split(',').map(s => s.trim()).filter(s => s),
+                background: document.getElementById('profileSummary').value.trim(),
+                summary: document.getElementById('profileSummary').value.trim(),
+                description: document.getElementById('profileSummary').value.trim()
+            };
+            
+            try {
+                // 调用后端 API 更新 profile
+                const response = await fetch(API_PROFILE, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify(profileData)
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    // 更新本地 profile
+                    profile = data.profileJson || data;
+                    renderProfile();
+                    hideEditProfileModal();
+                    
+                    if (isForGenerate) {
+                        // 如果是为生成分身而打开的，保存后自动触发生成
+                        showSuccess('本体信息已保存，开始生成分身...');
+                        await executeGenerate();
+                    } else {
+                        // 如果只是修改信息，只显示保存成功
+                        showSuccess('本体信息更新成功！');
+                        
+                        // 如果是从 drawer 打开的，刷新 drawer
+                        if (!document.getElementById('profileDrawer').classList.contains('translate-x-full')) {
+                            let profileDataForDrawer = profile;
+                            if (typeof profile === 'string') {
+                                try {
+                                    profileDataForDrawer = JSON.parse(profile);
+                                } catch (e) {
+                                    profileDataForDrawer = {};
+                                }
+                            }
+                            renderProfileDrawer(profileDataForDrawer);
+                        }
+                    }
+                } else {
+                    const error = await response.json();
+                    showError(error.message || '更新本体信息失败');
+                }
+            } catch (error) {
+                console.error('Failed to update profile:', error);
+                showError('更新本体信息失败：网络错误');
+            }
+        }
+        
+        // 显示错误
+        function showSuccess(message) {
+            const banner = document.getElementById('errorBanner');
+            const messageEl = document.getElementById('errorMessage');
+            // 临时修改样式为成功样式
+            const originalBannerClass = banner.className;
+            const originalMessageClass = messageEl.className;
+            banner.className = 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4';
+            banner.innerHTML = `
+                <div class="bg-green-50 border border-green-200 rounded-lg p-4 flex items-center justify-between">
+                    <span id="errorMessage" class="text-green-800 text-sm">${escapeHtml(message)}</span>
+                    <button onclick="document.getElementById('errorBanner').classList.add('hidden')" class="text-green-600 hover:text-green-800">
+                        ✕
+                    </button>
+                </div>
+            `;
+            banner.classList.remove('hidden');
+            
+            // 3秒后自动隐藏
+            setTimeout(() => {
+                banner.classList.add('hidden');
+                banner.className = originalBannerClass;
+            }, 3000);
+        }
+        
+        function showError(message) {
+            const banner = document.getElementById('errorBanner');
+            const messageEl = document.getElementById('errorMessage');
+            messageEl.textContent = message;
+            banner.classList.remove('hidden');
+            
+            // 5秒后自动隐藏
+            setTimeout(() => {
+                banner.classList.add('hidden');
+            }, 5000);
+        }
+        
+        // 隐藏错误
+        function hideError() {
+            document.getElementById('errorBanner').classList.add('hidden');
+        }
+        
+        // 登出处理
+        async function handleLogout() {
+            try {
+                const response = await fetch(`${API_BASE}/logout`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                
+                if (response.ok) {
+                    window.location.href = '/login';
+                } else {
+                    showError('登出失败，请重试');
+                }
+            } catch (error) {
+                console.error('Logout error:', error);
+                showError('登出失败：网络错误');
+            }
+        }
+        
+        // 加载会话列表
+        async function loadConversations() {
+            try {
+                const response = await fetch(API_CONVERSATIONS);
+                if (response.ok) {
+                    const data = await response.json();
+                    conversations = Array.isArray(data) ? data : (data.conversations || []);
+                    renderConversations();
+                } else {
+                    conversations = [];
+                    renderConversations();
+                }
+            } catch (error) {
+                console.error('Failed to load conversations:', error);
+                conversations = [];
+                renderConversations();
+            }
+        }
+        
+        // 渲染会话列表
+        function renderConversations() {
+            const container = document.getElementById('conversationsList');
+            
+            if (!container) {
+                console.warn('Conversations list container not found');
+                return;
+            }
+            
+            if (conversations.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center text-gray-400 py-12">
+                        <p class="text-lg mb-2">暂无对话档案</p>
+                        <p class="text-sm">你可以在左侧选择一个或多个分身开始新对话。</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            container.innerHTML = conversations.map(conv => {
+                const title = conv.title || '新对话';
+                const type = conv.type || 'unknown';
+                const personaIds = conv.personaIds || [];
+                const updatedAt = conv.updatedAt ? new Date(conv.updatedAt).toLocaleString('zh-CN') : '';
+                
+                // 如果没有 title，用 personaIds 拼接 + 单聊/群聊
+                let displayTitle = title;
+                if (title === '新对话' && personaIds.length > 0) {
+                    if (type === 'single') {
+                        displayTitle = `${personaIds[0]} 单聊`;
+                    } else if (type === 'group') {
+                        displayTitle = `${personaIds.join('+')} 群聊`;
+                    }
+                }
+                
+                // 格式化 personaIds 显示
+                let personaDisplay = '';
+                if (personaIds.length > 0) {
+                    personaDisplay = personaIds.map(id => 
+                        `<span class="px-2 py-1 ${type === 'single' ? 'bg-blue-100 text-blue-700' : 'bg-green-100 text-green-700'} text-xs rounded mr-1">${id}</span>`
+                    ).join('');
+                }
+                
+                return `
+                    <div 
+                        class="conversation-item p-4 border border-gray-200 rounded-lg hover:border-gray-300 hover:bg-slate-50 transition-all"
+                        data-conversation-id="${conv.conversationId}"
+                    >
+                        <div class="flex items-start justify-between">
+                            <div class="flex-1 cursor-pointer" onclick="window.location.href='/chat?conversationId=${conv.conversationId}'">
+                                <div class="font-medium text-gray-800 mb-2">${escapeHtml(displayTitle)}</div>
+                        <div class="flex items-center gap-2 flex-wrap mb-1">
+                            ${personaDisplay}
+                        </div>
+                        ${updatedAt ? `<div class="text-xs text-gray-500 mt-1">${updatedAt}</div>` : ''}
+                            </div>
+                            <button 
+                                class="delete-conversation-btn ml-2 p-1 text-gray-400 hover:text-red-600 transition-colors flex-shrink-0"
+                                data-conversation-id="${conv.conversationId}"
+                                title="删除会话"
+                                onclick="event.stopPropagation(); deleteConversation('${conv.conversationId}');"
+                            >
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            
+            // 点击事件已通过内联onclick处理，这里不需要再绑定
+        }
+        
+        // 删除会话
+        async function deleteConversation(conversationId) {
+            if (!confirm('确定要删除这个会话吗？此操作不可恢复。')) {
+                return;
+            }
+            
+            // 获取当前用户ID
+            if (!currentUserId) {
+                showError('无法获取用户信息，请刷新页面重试');
+                return;
+            }
+            
+            try {
+                const response = await fetch(`${API_CONVERSATIONS}?userId=${encodeURIComponent(currentUserId)}&conversationId=${encodeURIComponent(conversationId)}`, {
+                    method: 'DELETE',
+                    credentials: 'include'
+                });
+                
+                if (response.ok) {
+                    // 从列表中移除已删除的会话
+                    conversations = conversations.filter(c => c.conversationId !== conversationId);
+                    renderConversations();
+                    hideError(); // 隐藏错误提示
+                } else {
+                    const error = await response.json();
+                    showError(error.message || '删除会话失败');
+                }
+            } catch (error) {
+                console.error('Failed to delete conversation:', error);
+                showError('删除会话失败：网络错误');
+            }
+        }
+        
+        // 初始化
+        async function init() {
+            try {
+                console.log('Initializing hub page...');
+                
+            const loggedIn = await loadMe();
+                if (!loggedIn) {
+                    console.log('User not logged in, redirecting to login...');
+                    return;
+                }
+            
+                console.log('Loading data...');
+            await Promise.all([
+                    loadProfile().catch(err => {
+                        console.error('Failed to load profile:', err);
+                        profile = {};
+                        renderProfile();
+                    }),
+                    loadPersonas().catch(err => {
+                        console.error('Failed to load personas:', err);
+                        personas = [];
+                        renderPersonas();
+                    }),
+                    loadConversations().catch(err => {
+                        console.error('Failed to load conversations:', err);
+                        conversations = [];
+                        renderConversations();
+                    })
+            ]);
+            
+                console.log('Binding events...');
+            // 绑定事件
+                const navLogoutBtn = document.getElementById('navLogoutBtn');
+                const generatePersonasBtn = document.getElementById('generatePersonasBtn');
+                const selectModeBtn = document.getElementById('selectModeBtn');
+                const clearSelectionBtn = document.getElementById('clearSelectionBtn');
+                const startGroupChatBtn = document.getElementById('startGroupChatBtn');
+                const editProfileBtn = document.getElementById('editProfileBtn');
+                const closeEditProfileModal = document.getElementById('closeEditProfileModal');
+                const cancelEditProfile = document.getElementById('cancelEditProfile');
+                const editProfileForm = document.getElementById('editProfileForm');
+                const editProfileModal = document.getElementById('editProfileModal');
+                
+                if (navLogoutBtn) navLogoutBtn.addEventListener('click', handleLogout);
+                if (generatePersonasBtn) generatePersonasBtn.addEventListener('click', handleGenerate);
+                if (selectModeBtn) selectModeBtn.addEventListener('click', toggleSelectMode);
+                if (clearSelectionBtn) clearSelectionBtn.addEventListener('click', clearSelection);
+                if (startGroupChatBtn) startGroupChatBtn.addEventListener('click', handleStartGroupChat);
+                if (editProfileBtn) editProfileBtn.addEventListener('click', () => showEditProfileModal(false)); // false 表示只是修改信息，不触发生成
+                if (closeEditProfileModal) closeEditProfileModal.addEventListener('click', hideEditProfileModal);
+                if (cancelEditProfile) cancelEditProfile.addEventListener('click', hideEditProfileModal);
+                if (editProfileForm) editProfileForm.addEventListener('submit', saveProfile);
+                
+                // 绑定头像生成表单提交事件
+                const avatarGenerateForm = document.getElementById('avatarGenerateForm');
+                if (avatarGenerateForm) {
+                    avatarGenerateForm.addEventListener('submit', function(e) {
+                        e.preventDefault();
+                        generateAvatar();
+                    });
+                }
+            
+            // 点击 modal 外部关闭
+                if (editProfileModal) {
+                    editProfileModal.addEventListener('click', (e) => {
+                if (e.target.id === 'editProfileModal') {
+                    hideEditProfileModal();
+                }
+            });
+                }
+            
+            // 初始化工具条状态
+            updatePersonaToolbar();
+                
+                console.log('Initialization complete');
+            } catch (error) {
+                console.error('Initialization error:', error);
+                showError('页面初始化失败，请刷新重试');
+            }
+        }
+        
+        // 页面加载时初始化
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', init);
+        } else {
+            // DOM 已经加载完成
+        init();
+        }
+    </script>
+</body>
+</html>

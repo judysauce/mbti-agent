@@ -1,0 +1,4 @@
+-------------------------------------------------------------------------------
+Test set: com.example.aicclab.coze.PersonaResultExtractorTest
+-------------------------------------------------------------------------------
+Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.341 s -- in com.example.aicclab.coze.PersonaResultExtractorTest

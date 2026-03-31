@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 分身实验室</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body>
+    <!-- 最外层：h-screen overflow-hidden -->
+    <div class="h-screen overflow-hidden flex flex-col bg-slate-50">
+        <!-- 顶栏：sticky -->
+        <div class="sticky top-0 z-10 bg-white shadow-sm border-b border-gray-200">
+            <div class="w-full px-4 py-3 flex items-center justify-between">
+                <h1 class="text-xl font-bold text-gray-800">AI 分身实验室</h1>
+                <div class="flex items-center gap-3">
+                    <span id="userIdDisplay" class="text-xs px-3 py-1 rounded-full bg-slate-100 border border-slate-200 font-mono text-slate-600">
+                        加载中...
+                    </span>
+                    <button id="resetBtn" class="px-4 py-2 rounded-lg bg-white border border-gray-300 hover:bg-slate-50 disabled:opacity-60 disabled:cursor-not-allowed transition-colors text-sm">
+                        登出
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 主体：两栏 flex-1 min-h-0 flex -->
+        <div class="flex-1 min-h-0 flex">
+            <!-- 左栏：会话列表 + PersonaPanel -->
+            <div class="w-[320px] shrink-0 border-r bg-white min-h-0 flex flex-col">
+                <!-- 会话列表区域 -->
+                <div class="shrink-0 border-b border-gray-200 bg-white min-h-0 flex flex-col" style="max-height: 200px;">
+                    <div class="p-4 border-b border-gray-200 shrink-0">
+                        <div class="flex items-center justify-between mb-2">
+                            <h2 class="text-lg font-semibold text-gray-800">会话</h2>
+                            <button id="newConversationBtn" class="px-3 py-1 rounded-lg bg-blue-600 text-white hover:bg-blue-700 text-xs transition-colors">
+                                + 新对话
+                            </button>
+                        </div>
+                    </div>
+                    <div id="conversationList" class="flex-1 min-h-0 overflow-y-auto p-2 space-y-1">
+                        <div class="text-center text-gray-400 text-xs py-4">加载中...</div>
+                    </div>
+                </div>
+                
+                <!-- PersonaPanel -->
+                <div id="personaPanel" class="flex-1 min-h-0 flex flex-col">
+                    <!-- 顶部：固定 -->
+                    <div class="p-4 border-b border-gray-200 shrink-0">
+                        <h2 class="text-lg font-semibold text-gray-800 mb-2">我的分身</h2>
+                        <div class="text-xs text-gray-500 mb-3">
+                            已加载 <span id="personaCount">0</span>/15
+                        </div>
+                        <button id="initPersonasBtn" class="w-full px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed transition-colors text-sm">
+                            生成我的15个分身
+                        </button>
+                    </div>
+                    
+                    <!-- Step 3: 群聊锁定提示条 -->
+                    <div id="groupLockNotice" class="hidden shrink-0 px-3 py-2 mx-3 mt-3 bg-slate-100 border border-slate-200 rounded-xl text-sm text-slate-700">
+                        群聊成员已固定，如需更换请开启新对话
+                    </div>
+                    
+                    <!-- 列表：flex-1 min-h-0 overflow-y-auto -->
+                    <div id="personaList" class="flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
+                        <div class="text-center text-gray-400 text-sm py-8">暂无分身</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右栏 ChatPanel -->
+            <div class="flex-1 min-h-0 flex flex-col">
+                <!-- 模式条 Header：固定 -->
+                <div id="chatModeDisplay" class="shrink-0 border-b border-gray-200 bg-white px-4 py-2 flex items-center gap-2">
+                    <span class="text-sm text-gray-600">全员参与</span>
+                </div>
+
+                <!-- 消息区：flex-1 min-h-0 overflow-y-auto -->
+                <div id="chatContainer" class="flex-1 min-h-0 overflow-y-auto p-6 space-y-4">
+                    <div class="text-center text-gray-400 text-sm py-8">
+                        开始对话...
+                    </div>
+                </div>
+
+                <!-- @ 提示下拉列表 -->
+                <div id="mentionDropdown" class="hidden absolute bg-white border border-gray-300 rounded-lg shadow-lg max-h-48 overflow-y-auto z-50" style="width: 200px;"></div>
+
+                <!-- 输入区：固定 -->
+                <div class="shrink-0 border-t border-gray-200 bg-white p-4">
+                    <div class="flex gap-2">
+                        <div class="flex-1 relative">
+                            <textarea 
+                                id="messageInput" 
+                                placeholder="输入消息... (Enter 发送, Shift+Enter 换行, @ 提示)"
+                                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                                rows="1"
+                            ></textarea>
+                        </div>
+                        <button 
+                            id="sendBtn" 
+                            class="px-6 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+                        >
+                            发送
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 人格生成表单模态框 -->
+    <div id="personaFormModal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-[100] flex items-center justify-center">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto m-4">
+            <div class="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
+                <h2 class="text-xl font-bold text-gray-800">填写基础信息</h2>
+                <button id="closePersonaFormModal" class="text-gray-400 hover:text-gray-600 transition-colors">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+            
+            <form id="personaForm" class="p-6 space-y-6">
+                <!-- 必填信息区域 -->
+                <div class="space-y-4">
+                    <h3 class="text-lg font-semibold text-gray-700 border-b border-gray-200 pb-2">必填信息</h3>
+                    
+                    <!-- 昵称 -->
+                    <div>
+                        <label for="profileNickname" class="block text-sm font-medium text-gray-700 mb-1">
+                            昵称 <span class="text-red-500">*</span>
+                        </label>
+                        <input 
+                            type="text" 
+                            id="profileNickname" 
+                            name="nickname"
+                            required
+                            placeholder="请输入您的昵称"
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                    </div>
+                    
+                    <!-- MBTI -->
+                    <div>
+                        <label for="profileMbti" class="block text-sm font-medium text-gray-700 mb-1">
+                            MBTI 人格类型 <span class="text-red-500">*</span>
+                        </label>
+                        <select 
+                            id="profileMbti" 
+                            name="mbti"
+                            required
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        >
+                            <option value="">请选择您的MBTI类型</option>
+                            <option value="INTJ">INTJ - 建筑师</option>
+                            <option value="INTP">INTP - 逻辑学家</option>
+                            <option value="ENTJ">ENTJ - 指挥官</option>
+                            <option value="ENTP">ENTP - 辩论家</option>
+                            <option value="INFJ">INFJ - 提倡者</option>
+                            <option value="INFP">INFP - 调停者</option>
+                            <option value="ENFJ">ENFJ - 主人公</option>
+                            <option value="ENFP">ENFP - 竞选者</option>
+                            <option value="ISTJ">ISTJ - 物流师</option>
+                            <option value="ISFJ">ISFJ - 守卫者</option>
+                            <option value="ESTJ">ESTJ - 总经理</option>
+                            <option value="ESFJ">ESFJ - 执政官</option>
+                            <option value="ISTP">ISTP - 鉴赏家</option>
+                            <option value="ISFP">ISFP - 探险家</option>
+                            <option value="ESTP">ESTP - 企业家</option>
+                            <option value="ESFP">ESFP - 表演者</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <!-- 可选信息区域 -->
+                <div class="space-y-4">
+                    <h3 class="text-lg font-semibold text-gray-700 border-b border-gray-200 pb-2">可选信息</h3>
+                    
+                    <!-- 职业 -->
+                    <div>
+                        <label for="profileOccupation" class="block text-sm font-medium text-gray-700 mb-1">
+                            职业
+                        </label>
+                        <input 
+                            type="text" 
+                            id="profileOccupation" 
+                            name="occupation"
+                            placeholder="例如：软件工程师、产品经理、设计师等"
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                    </div>
+                    
+                    <!-- 年龄 -->
+                    <div>
+                        <label for="profileAge" class="block text-sm font-medium text-gray-700 mb-1">
+                            年龄
+                        </label>
+                        <input 
+                            type="number" 
+                            id="profileAge" 
+                            name="age"
+                            min="1" 
+                            max="120"
+                            placeholder="请输入您的年龄"
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                    </div>
+                    
+                    <!-- 兴趣 -->
+                    <div>
+                        <label for="profileHobbies" class="block text-sm font-medium text-gray-700 mb-1">
+                            兴趣爱好
+                        </label>
+                        <textarea 
+                            id="profileHobbies" 
+                            name="hobbies"
+                            rows="2"
+                            placeholder="例如：编程、阅读、旅行、音乐、运动等（用逗号或换行分隔）"
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                        ></textarea>
+                    </div>
+                    
+                    <!-- 性格特点 -->
+                    <div>
+                        <label for="profileTraits" class="block text-sm font-medium text-gray-700 mb-1">
+                            性格特点
+                        </label>
+                        <textarea 
+                            id="profileTraits" 
+                            name="traits"
+                            rows="2"
+                            placeholder="例如：理性、有条理、喜欢思考、善于分析等"
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                        ></textarea>
+                    </div>
+                    
+                    <!-- 目标 -->
+                    <div>
+                        <label for="profileGoals" class="block text-sm font-medium text-gray-700 mb-1">
+                            目标/愿景
+                        </label>
+                        <textarea 
+                            id="profileGoals" 
+                            name="goals"
+                            rows="2"
+                            placeholder="例如：成为技术专家、创业、提升专业技能等"
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                        ></textarea>
+                    </div>
+                    
+                    <!-- 其他信息 -->
+                    <div>
+                        <label for="profileOther" class="block text-sm font-medium text-gray-700 mb-1">
+                            其他信息
+                        </label>
+                        <textarea 
+                            id="profileOther" 
+                            name="other"
+                            rows="3"
+                            placeholder="可以补充任何其他您认为重要的信息..."
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                        ></textarea>
+                    </div>
+                </div>
+                
+                <!-- 按钮区域 -->
+                <div class="flex gap-3 pt-4 border-t border-gray-200">
+                    <button 
+                        type="button" 
+                        id="cancelPersonaForm"
+                        class="flex-1 px-4 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 transition-colors"
+                    >
+                        取消
+                    </button>
+                    <button 
+                        type="submit" 
+                        class="flex-1 px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition-colors"
+                    >
+                        生成15个分身
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="/app.js" defer></script>
+</body>
+</html>

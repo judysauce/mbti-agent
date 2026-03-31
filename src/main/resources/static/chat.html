@@ -1,0 +1,1179 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>对话工作台 - AI 分身实验室</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 h-screen overflow-hidden flex flex-col">
+    <!-- 统一顶部导航栏 -->
+    <nav class="sticky top-0 z-50 bg-white shadow-sm border-b border-gray-200 flex-shrink-0">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <!-- 左侧：Logo/项目名 -->
+                <div class="flex items-center">
+                    <a href="/hub" class="text-xl font-bold text-gray-800 hover:text-blue-600 transition-colors">
+                        AI 分身实验室
+                    </a>
+                    <span class="ml-4 text-sm text-gray-500">/ 对话工作台</span>
+                </div>
+                
+                <!-- 右侧：用户名 + 退出按钮 -->
+                <div class="flex items-center gap-4">
+                    <span id="navUsername" class="text-sm text-gray-700">加载中...</span>
+                    <button 
+                        id="navLogoutBtn"
+                        class="px-4 py-2 rounded-lg bg-white border border-gray-300 hover:bg-slate-50 transition-colors text-sm"
+                    >
+                        退出
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 错误提示横幅 -->
+    <div id="errorBanner" class="hidden flex-shrink-0 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+        <div class="bg-red-50 border border-red-200 rounded-lg p-4 flex items-center justify-between">
+            <span id="errorMessage" class="text-red-800 text-sm"></span>
+            <button onclick="document.getElementById('errorBanner').classList.add('hidden')" class="text-red-600 hover:text-red-800">
+                ✕
+            </button>
+        </div>
+    </div>
+
+    <!-- 主体内容 -->
+    <main class="flex-1 overflow-hidden flex flex-col">
+        <div class="max-w-7xl mx-auto w-full h-full px-4 sm:px-6 lg:px-8 py-4">
+            <div class="grid grid-cols-12 gap-4 h-full overflow-hidden">
+                <!-- 左侧：会话列表（col-span-4） -->
+                <div class="col-span-12 lg:col-span-4 bg-white rounded-xl shadow-sm border border-gray-200 p-4 flex flex-col overflow-hidden">
+                    <div class="flex items-center justify-between mb-4 flex-shrink-0">
+                        <h2 class="text-lg font-semibold text-gray-800">会话列表</h2>
+                        <button id="refreshConversationsBtn" class="text-gray-400 hover:text-gray-600 transition-colors" title="刷新列表">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                            </svg>
+                        </button>
+                    </div>
+                    <div id="conversationsList" class="flex-1 overflow-y-auto space-y-2">
+                        <div class="text-center text-gray-400 py-12">
+                            <p>加载中...</p>
+                        </div>
+                    </div>
+                    <div class="flex-shrink-0 pt-4 border-t border-gray-200 space-y-2">
+                        <a href="/hub" class="block w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-center text-sm font-medium">
+                            返回工作台
+                        </a>
+                    </div>
+                </div>
+
+                <!-- 右侧：聊天窗口（col-span-8） -->
+                <div class="col-span-12 lg:col-span-8 bg-white rounded-xl shadow-sm border border-gray-200 flex flex-col overflow-hidden">
+                    <!-- 会话信息头部 -->
+                    <div id="conversationHeader" class="flex-shrink-0 p-4 border-b border-gray-200">
+                        <div class="text-center text-gray-400">
+                            <p>加载中...</p>
+                        </div>
+                    </div>
+
+                    <!-- 消息区域（独立滚动） -->
+                    <div id="messagesContainer" class="flex-1 overflow-y-auto p-4 space-y-4">
+                        <div class="text-center text-gray-400 py-12">
+                            <p>加载中...</p>
+                        </div>
+                    </div>
+
+                    <!-- 输入区域（固定在底部） -->
+                    <div id="inputArea" class="flex-shrink-0 p-4 border-t border-gray-200 relative">
+                        <!-- @ 提示下拉列表 -->
+                        <div id="mentionDropdown" class="hidden fixed bg-white border border-gray-300 rounded-lg shadow-lg max-h-48 overflow-y-auto z-50" style="width: 200px; min-height: 40px;"></div>
+                        
+                        <div class="flex gap-2">
+                            <textarea 
+                                id="messageInput"
+                                placeholder="输入消息... (Enter 发送, Shift+Enter 换行, @ 提及人格)" 
+                                class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 disabled:cursor-not-allowed resize-none"
+                                rows="1"
+                                disabled
+                            ></textarea>
+                            <button 
+                                id="sendBtn"
+                                class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                disabled
+                            >
+                                发送
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const API_BASE = '/api/auth';
+        const API_CONVERSATIONS = '/api/conversations';
+        
+        let currentConversationId = null;
+        let conversationInfo = null;
+        let messages = [];
+        let sending = false;
+        let currentUserId = null;
+        
+        // 解析 URL 参数
+        function getConversationIdFromUrl() {
+            const params = new URLSearchParams(window.location.search);
+            return params.get('conversationId');
+        }
+        
+        // 显示错误
+        function showError(message) {
+            document.getElementById('errorMessage').textContent = message;
+            document.getElementById('errorBanner').classList.remove('hidden');
+        }
+        
+        // 隐藏错误
+        function hideError() {
+            document.getElementById('errorBanner').classList.add('hidden');
+        }
+        
+        // 加载会话信息
+        async function loadConversationInfo(conversationId) {
+            try {
+                const response = await fetch(`${API_CONVERSATIONS}/${conversationId}`, {
+                    credentials: 'include'  // 包含Cookie，确保Session能够传递
+                });
+                if (response.ok) {
+                    const data = await response.json();
+                    conversationInfo = data;
+                    renderConversationHeader();
+                    return data;
+                } else if (response.status === 404) {
+                    showError('会话不存在或无权访问');
+                    return null;
+                } else {
+                    const error = await response.json();
+                    showError(error.message || '加载会话信息失败');
+                    return null;
+                }
+            } catch (error) {
+                console.error('Failed to load conversation info:', error);
+                showError('加载会话信息失败：网络错误');
+                return null;
+            }
+        }
+        
+        // 加载消息列表
+        async function loadMessages(conversationId) {
+            try {
+                const response = await fetch(`${API_CONVERSATIONS}/${conversationId}/messages`, {
+                    credentials: 'include'  // 包含Cookie，确保Session能够传递
+                });
+                if (response.ok) {
+                    const data = await response.json();
+                    messages = Array.isArray(data) ? data : [];
+                    renderMessages();
+                    return messages;
+                } else if (response.status === 404) {
+                    showError('会话不存在或无权访问');
+                    return [];
+                } else {
+                    const error = await response.json();
+                    showError(error.message || '加载消息失败');
+                    return [];
+                }
+            } catch (error) {
+                console.error('Failed to load messages:', error);
+                showError('加载消息失败：网络错误');
+                return [];
+            }
+        }
+        
+        // 渲染会话头部
+        function renderConversationHeader() {
+            const header = document.getElementById('conversationHeader');
+            if (!conversationInfo) {
+                header.innerHTML = '<div class="text-center text-gray-400"><p>加载中...</p></div>';
+                return;
+            }
+            
+            const title = conversationInfo.title || '新对话';
+            const type = conversationInfo.type || 'unknown';
+            const personaIds = conversationInfo.personaIds || [];
+            
+            let personaDisplay = '';
+            if (personaIds.length > 0) {
+                if (type === 'single') {
+                    personaDisplay = `<span class="px-2 py-1 bg-blue-100 text-blue-700 text-xs rounded">${personaIds[0]}</span>`;
+                } else {
+                    personaDisplay = personaIds.map(id => 
+                        `<span class="px-2 py-1 bg-green-100 text-green-700 text-xs rounded mr-1">${id}</span>`
+                    ).join('');
+                }
+            }
+            
+            header.innerHTML = `
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h3 class="text-lg font-semibold text-gray-800">${title}</h3>
+                        <div class="flex items-center gap-2 mt-1">
+                            <span class="text-xs px-2 py-1 rounded ${
+                                type === 'single' 
+                                    ? 'bg-blue-100 text-blue-700' 
+                                    : type === 'group' 
+                                    ? 'bg-green-100 text-green-700' 
+                                    : 'bg-gray-100 text-gray-700'
+                            }">
+                                ${type === 'single' ? '单聊' : type === 'group' ? '群聊' : '未知'}
+                            </span>
+                            ${personaDisplay}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+        
+        // 渲染消息列表
+        function renderMessages() {
+            const container = document.getElementById('messagesContainer');
+            
+            if (messages.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center text-gray-400 py-12">
+                        <p>暂无消息</p>
+                        <p class="text-sm mt-2">开始对话吧</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            container.innerHTML = messages.map(msg => {
+                const isUser = msg.role === 'user';
+                const timestamp = msg.timestamp ? new Date(msg.timestamp).toLocaleString('zh-CN') : '';
+                
+                if (isUser) {
+                    // 用户消息：右对齐
+                    return `
+                        <div class="flex justify-end">
+                            <div class="max-w-[70%] bg-blue-600 text-white rounded-lg px-4 py-2">
+                                <div class="text-sm">${escapeHtml(msg.content)}</div>
+                                ${timestamp ? `<div class="text-xs text-blue-100 mt-1">${timestamp}</div>` : ''}
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    // Assistant 消息：左对齐
+                    const personaBadge = msg.personaId ? 
+                        `<div class="mb-1"><span class="px-2 py-1 bg-gray-100 text-gray-700 text-xs rounded">${msg.personaId}</span></div>` : '';
+                    
+                    // 占位消息样式
+                    const placeholderClass = msg.isPlaceholder ? 'opacity-50 italic' : '';
+                    const content = msg.content || (msg.isPlaceholder ? '等待回复...' : '');
+                    
+                    return `
+                        <div class="flex justify-start">
+                            <div class="max-w-[70%] bg-gray-100 text-gray-800 rounded-lg px-4 py-2 ${placeholderClass}">
+                                ${personaBadge}
+                                <div class="text-sm whitespace-pre-wrap">${escapeHtml(content)}</div>
+                                ${timestamp ? `<div class="text-xs text-gray-500 mt-1">${timestamp}</div>` : ''}
+                            </div>
+                        </div>
+                    `;
+                }
+            }).join('');
+            
+            // 滚动到底部
+            container.scrollTop = container.scrollHeight;
+        }
+        
+        // HTML 转义
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+        
+        // 流式显示函数：逐字显示内容
+        function streamDisplayContent(messageObj, fullContent, speed = 30) {
+            // speed: 每个字符的显示间隔（毫秒），默认30ms
+            console.log('streamDisplayContent called:', {
+                messageObj: messageObj ? 'exists' : 'null',
+                fullContentLength: fullContent ? fullContent.length : 0,
+                speed: speed
+            });
+            
+            if (!messageObj || !fullContent) {
+                console.warn('streamDisplayContent: Invalid parameters');
+                return;
+            }
+            
+            // 如果内容为空，直接返回
+            if (fullContent.length === 0) {
+                console.warn('streamDisplayContent: Empty content');
+                messageObj.content = '';
+                renderMessages();
+                return;
+            }
+            
+            // 重置内容为空，准备流式显示
+            messageObj.content = '';
+            renderMessages();
+            console.log('streamDisplayContent: Started streaming, total length:', fullContent.length);
+            
+            // 使用消息数组更新方式（更可靠）
+            let currentIndex = 0;
+            let lastRenderTime = 0;
+            const RENDER_INTERVAL = 16; // 约60fps，每16ms渲染一次
+            
+            const streamInterval = setInterval(() => {
+                if (currentIndex < fullContent.length) {
+                    // 每次显示一个字符
+                    messageObj.content = fullContent.substring(0, currentIndex + 1);
+                    
+                    // 使用requestAnimationFrame优化渲染，减少渲染频率
+                    const now = Date.now();
+                    if (now - lastRenderTime >= RENDER_INTERVAL) {
+                        renderMessages();
+                        lastRenderTime = now;
+                        
+                        // 滚动到底部
+                        const container = document.getElementById('messagesContainer');
+                        if (container) {
+                            container.scrollTop = container.scrollHeight;
+                        }
+                    }
+                    
+                    currentIndex++;
+                    
+                    // 每50个字符记录一次进度
+                    if (currentIndex % 50 === 0) {
+                        console.log('streamDisplayContent: Progress:', currentIndex, '/', fullContent.length);
+                    }
+                } else {
+                    clearInterval(streamInterval);
+                    // 确保最终内容完整
+                    messageObj.content = fullContent;
+                    messageObj._streaming = false; // 清除流式显示标记
+                    renderMessages();
+                    
+                    // 滚动到底部
+                    const container = document.getElementById('messagesContainer');
+                    if (container) {
+                        container.scrollTop = container.scrollHeight;
+                    }
+                    
+                    console.log('streamDisplayContent: Completed streaming');
+                }
+            }, speed);
+        }
+        
+        // 发送消息（流式）
+        async function sendMessage() {
+            if (sending || !currentConversationId) return;
+            
+            const input = document.getElementById('messageInput');
+            const message = input.value.trim();
+            
+            if (!message) return;
+            
+            sending = true;
+            input.disabled = true;
+            const sendBtn = document.getElementById('sendBtn');
+            sendBtn.disabled = true;
+            sendBtn.innerHTML = '<span class="inline-block animate-spin mr-2">⏳</span>发送中...';
+            
+            hideError();
+            
+            // Optimistic update: 立即添加用户消息
+            const userMessage = {
+                role: 'user',
+                personaId: null,
+                content: message,
+                timestamp: new Date().toISOString()
+            };
+            messages.push(userMessage);
+            renderMessages();
+            
+            // 清空输入框
+            input.value = '';
+            
+            // 根据会话类型创建占位消息
+            const isGroup = conversationInfo && conversationInfo.type === 'group';
+            let assistantPlaceholders = {};
+            
+            if (isGroup) {
+                // 群聊：创建"等待各人格回复..."占位
+                const placeholderId = 'placeholder-group';
+                assistantPlaceholders[placeholderId] = {
+                    id: placeholderId,
+                    role: 'assistant',
+                    personaId: null,
+                    content: '等待各人格回复...',
+                    timestamp: new Date().toISOString(),
+                    isPlaceholder: true
+                };
+                messages.push(assistantPlaceholders[placeholderId]);
+            } else {
+                // 单聊：创建 assistant 占位气泡
+                const personaId = conversationInfo && conversationInfo.personaIds && conversationInfo.personaIds[0] 
+                    ? conversationInfo.personaIds[0] 
+                    : null;
+                const placeholderId = 'placeholder-single';
+                assistantPlaceholders[placeholderId] = {
+                    id: placeholderId,
+                    role: 'assistant',
+                    personaId: personaId,
+                    content: '',
+                    timestamp: new Date().toISOString(),
+                    isPlaceholder: true
+                };
+                messages.push(assistantPlaceholders[placeholderId]);
+            }
+            
+            renderMessages();
+            
+            try {
+                // 使用流式接口
+                const response = await fetch(`${API_CONVERSATIONS}/${currentConversationId}/send/stream`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',  // 包含Cookie，确保Session能够传递
+                    body: JSON.stringify({ message })
+                });
+                
+                if (!response.ok) {
+                    const error = await response.json();
+                    showError(error.message || '发送消息失败');
+                    // 移除占位消息
+                    messages = messages.filter(m => !m.isPlaceholder);
+                    renderMessages();
+                    return;
+                }
+                
+                // 解析 SSE 流
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = '';
+                
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    
+                    buffer += decoder.decode(value, { stream: true });
+                    const lines = buffer.split('\n\n');
+                    buffer = lines.pop() || ''; // 保留最后一个不完整的事件
+                    
+                    for (const eventBlock of lines) {
+                        if (!eventBlock.trim()) continue;
+                        
+                        let eventName = 'message';
+                        let eventData = '';
+                        
+                        const eventLines = eventBlock.split('\n');
+                        for (const line of eventLines) {
+                            if (line.startsWith('event:')) {
+                                eventName = line.substring(6).trim();
+                            } else if (line.startsWith('data:')) {
+                                eventData = line.substring(5).trim();
+                            }
+                        }
+                        
+                        console.log('SSE event received:', eventName, 'data length:', eventData ? eventData.length : 0);
+                        
+                        if (!eventData) {
+                            console.warn('SSE event has no data:', eventName);
+                            continue;
+                        }
+                        
+                        try {
+                            const data = JSON.parse(eventData);
+                            console.log('Parsed SSE data:', eventName, data);
+                            
+                            if (eventName === 'delta') {
+                                // 增量更新（群聊时delta包含完整回复）
+                                const personaId = data.personaId || null;
+                                const delta = data.delta || '';
+                                
+                                // 找到或创建对应的 assistant 消息
+                                let targetMsg = null;
+                                if (isGroup) {
+                                    // 群聊：必须有 personaId
+                                    if (personaId) {
+                                        // 查找当前轮次的消息：找到最后一条用户消息，然后在其后查找匹配的assistant消息
+                                        let lastUserMessageIndex = -1;
+                                        for (let i = messages.length - 1; i >= 0; i--) {
+                                            if (messages[i].role === 'user') {
+                                                lastUserMessageIndex = i;
+                                                break;
+                                            }
+                                        }
+                                        
+                                        // 在最后一条用户消息之后查找匹配的assistant消息
+                                        if (lastUserMessageIndex >= 0) {
+                                            for (let i = lastUserMessageIndex + 1; i < messages.length; i++) {
+                                                if (messages[i].role === 'assistant' && 
+                                                    messages[i].personaId === personaId && 
+                                                    !messages[i].isPlaceholder) {
+                                                    targetMsg = messages[i];
+                                                    break;
+                                                }
+                                            }
+                                        }
+                                        
+                                        // 如果没找到，查找占位消息或创建新消息
+                                        if (!targetMsg) {
+                                            // 先查找占位消息
+                                            if (lastUserMessageIndex >= 0) {
+                                                for (let i = lastUserMessageIndex + 1; i < messages.length; i++) {
+                                                    if (messages[i].isPlaceholder && messages[i].role === 'assistant') {
+                                                        // 将占位消息转换为当前persona的消息
+                                                        targetMsg = messages[i];
+                                                        targetMsg.isPlaceholder = false;
+                                                        targetMsg.personaId = personaId;
+                                                        targetMsg.content = '';
+                                                        break;
+                                                    }
+                                                }
+                                            }
+                                            
+                                            // 如果还是没找到，创建新的 assistant 消息
+                                            if (!targetMsg) {
+                                                targetMsg = {
+                                                    role: 'assistant',
+                                                    personaId: personaId,
+                                                    content: '',
+                                                    timestamp: new Date().toISOString()
+                                                };
+                                                messages.push(targetMsg);
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    // 单聊：使用占位消息
+                                    // 查找最后一条用户消息之后的占位消息
+                                    let lastUserMessageIndex = -1;
+                                    for (let i = messages.length - 1; i >= 0; i--) {
+                                        if (messages[i].role === 'user') {
+                                            lastUserMessageIndex = i;
+                                            break;
+                                        }
+                                    }
+                                    
+                                    if (lastUserMessageIndex >= 0) {
+                                        for (let i = lastUserMessageIndex + 1; i < messages.length; i++) {
+                                            if (messages[i].isPlaceholder && messages[i].role === 'assistant') {
+                                                targetMsg = messages[i];
+                                                targetMsg.isPlaceholder = false;
+                                                break;
+                                            }
+                                        }
+                                    }
+                                }
+                                
+                                if (targetMsg) {
+                                    // 群聊时，delta包含完整回复，应该替换而不是追加
+                                    if (isGroup && personaId) {
+                                        // 检查是否是首次设置内容
+                                        const isFirstTime = !targetMsg.content || targetMsg.content.length === 0;
+                                        
+                                        if (isFirstTime && !targetMsg._streaming) {
+                                            // 首次设置内容，使用流式显示
+                                            targetMsg._streaming = true;
+                                            streamDisplayContent(targetMsg, delta, 30);
+                                        } else if (!isFirstTime) {
+                                            // 内容已存在，直接替换（可能是更新）
+                                            targetMsg.content = delta;
+                                            renderMessages();
+                                        }
+                                    } else {
+                                        // 单聊：不再处理delta事件
+                                        // 单聊后端已改为非流式接收，只会发送final事件
+                                        // 这里不应该收到delta事件，如果收到则忽略
+                                        console.warn('Unexpected delta event for single chat');
+                                    }
+                                }
+                            } else if (eventName === 'final') {
+                                // 最终结果事件
+                                console.log('Received final event:', data);
+                                
+                                if (data.type === 'group' && data.result && data.result.replies) {
+                                    // 群聊最终结果（仅用于确认完成，不重复添加消息）
+                                    // delta事件已经创建了所有消息，这里只需要移除占位消息
+                                    messages = messages.filter(m => !m.isPlaceholder && !m.isTemporary);
+                                    
+                                    // 确保所有replies都已存在（通过delta事件创建），如果不存在则添加
+                                    for (const reply of data.result.replies) {
+                                        const personaId = reply.personaId || null;
+                                        const existingMsg = messages.find(m => 
+                                            m.role === 'assistant' && 
+                                            m.personaId === personaId
+                                        );
+                                        
+                                        // 如果消息不存在（理论上不应该发生），才添加
+                                        if (!existingMsg) {
+                            messages.push({
+                                                role: 'assistant',
+                                                personaId: personaId,
+                                                content: reply.content || '',
+                                                timestamp: new Date().toISOString()
+                            });
+                                        }
+                    }
+                    
+                    renderMessages();
+                                } else if (data.type === 'single' && data.content) {
+                                    // 单聊最终结果：包含解析后的纯文本内容
+                                    console.log('Processing single chat final event:', data);
+                                    
+                                    // 查找占位消息（优先）或最后一条assistant消息
+                                    let targetMsg = null;
+                                    
+                                    // 方法1：查找所有占位消息，取最后一个
+                                    for (let i = messages.length - 1; i >= 0; i--) {
+                                        if (messages[i].isPlaceholder && messages[i].role === 'assistant') {
+                                            targetMsg = messages[i];
+                                            targetMsg.isPlaceholder = false;
+                                            console.log('Found placeholder message at index:', i);
+                                            break;
+                                        }
+                                    }
+                                    
+                                    // 方法2：如果没找到占位消息，查找最后一条用户消息之后的assistant消息
+                                    if (!targetMsg) {
+                                        let lastUserMessageIndex = -1;
+                                        for (let i = messages.length - 1; i >= 0; i--) {
+                                            if (messages[i].role === 'user') {
+                                                lastUserMessageIndex = i;
+                                                break;
+                                            }
+                                        }
+                                        
+                                        if (lastUserMessageIndex >= 0) {
+                                            for (let i = lastUserMessageIndex + 1; i < messages.length; i++) {
+                                                if (messages[i].role === 'assistant' && !messages[i].isPlaceholder) {
+                                                    targetMsg = messages[i];
+                                                    console.log('Found existing assistant message at index:', i);
+                                                    break;
+                                                }
+                                            }
+                                        }
+                                    }
+                                    
+                                    // 方法3：如果还是没找到，创建新消息
+                                    if (!targetMsg) {
+                                        targetMsg = {
+                                            role: 'assistant',
+                                            personaId: data.personaId || null,
+                                            content: '',
+                                            timestamp: new Date().toISOString()
+                                        };
+                                        messages.push(targetMsg);
+                                        console.log('Created new assistant message');
+                                    }
+                                    
+                                    if (targetMsg) {
+                                        // 使用解析后的内容进行流式显示
+                                        const finalContent = data.content;
+                                        console.log('Starting stream display, content length:', finalContent.length, 'content preview:', finalContent.substring(0, 50));
+                                        console.log('Target message before streaming:', {
+                                            role: targetMsg.role,
+                                            personaId: targetMsg.personaId,
+                                            contentLength: targetMsg.content ? targetMsg.content.length : 0,
+                                            isPlaceholder: targetMsg.isPlaceholder,
+                                            inMessagesArray: messages.indexOf(targetMsg) !== -1
+                                        });
+                                        
+                                        // 确保消息对象在messages数组中
+                                        if (messages.indexOf(targetMsg) === -1) {
+                                            console.warn('Target message not in messages array, adding it');
+                                            messages.push(targetMsg);
+                                        }
+                                        
+                                        // 清除之前可能累积的内容，使用解析后的纯文本
+                                        targetMsg.content = '';
+                                        targetMsg.isPlaceholder = false; // 确保不是占位消息
+                                        targetMsg._streaming = true;
+                                        
+                                        // 开始流式显示
+                                        console.log('About to call streamDisplayContent with:', {
+                                            targetMsgExists: !!targetMsg,
+                                            finalContentLength: finalContent.length,
+                                            finalContentPreview: finalContent.substring(0, 100)
+                                        });
+                                        
+                                        // 使用setTimeout确保DOM已更新
+                                        setTimeout(() => {
+                                            streamDisplayContent(targetMsg, finalContent, 30);
+                                        }, 100);
+                                    } else {
+                                        console.error('Failed to find or create target message for single chat');
+                                    }
+                } else {
+                                    console.warn('Invalid final event data:', data);
+                                }
+                            } else if (eventName === 'done') {
+                                // 流结束
+                                console.log('Received done event');
+                                // 移除所有占位消息（但保留正在流式显示的消息）
+                                messages = messages.filter(m => {
+                                    if (m.isPlaceholder) {
+                                        return false; // 移除占位消息
+                                    }
+                                    // 保留正在流式显示的消息
+                                    return true;
+                                });
+                                // 不立即渲染，让流式显示继续
+                                // renderMessages(); // 注释掉，避免打断流式显示
+                            } else if (eventName === 'error') {
+                                // 错误处理
+                                showError(data.message || '发送消息失败');
+                                // 移除占位消息
+                                messages = messages.filter(m => !m.isPlaceholder);
+                                renderMessages();
+                            }
+                        } catch (e) {
+                            console.error('Failed to parse SSE event:', e, 'eventName:', eventName, 'eventData:', eventData);
+                            // 继续处理，不要中断
+                        }
+                    }
+                }
+                
+            } catch (error) {
+                console.error('Failed to send message:', error);
+                showError('发送消息失败：网络错误');
+                
+                // 移除占位消息
+                messages = messages.filter(m => !m.isPlaceholder);
+                renderMessages();
+            } finally {
+                sending = false;
+                input.disabled = false;
+                sendBtn.disabled = false;
+                sendBtn.textContent = '发送';
+                input.focus();
+            }
+        }
+        
+        // 页面加载时获取用户信息
+        async function loadUserInfo() {
+            try {
+                const response = await fetch(`${API_BASE}/me`, {
+                    credentials: 'include'
+                });
+                if (response.ok) {
+                    const data = await response.json();
+                    if (data.ok && data.userId) {
+                        currentUserId = data.userId;
+                        if (data.username) {
+                        document.getElementById('navUsername').textContent = data.username;
+                        } else {
+                        document.getElementById('navUsername').textContent = data.userId.substring(0, 8) + '...';
+                        }
+                    }
+                } else if (response.status === 401) {
+                    window.location.href = '/login';
+                }
+            } catch (error) {
+                console.error('Failed to load user info:', error);
+                window.location.href = '/login';
+            }
+        }
+        
+        // 登出处理
+        async function handleLogout() {
+            try {
+                const response = await fetch(`${API_BASE}/logout`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                
+                if (response.ok) {
+                    window.location.href = '/login';
+                } else {
+                    alert('登出失败，请重试');
+                }
+            } catch (error) {
+                console.error('Logout error:', error);
+                alert('登出失败：网络错误');
+            }
+        }
+        
+        // 加载会话列表（与 hub.html 保持一致）
+        let conversations = [];
+        async function loadConversations() {
+            try {
+                const response = await fetch(API_CONVERSATIONS, {
+                    credentials: 'include'
+                });
+                if (response.ok) {
+                    const data = await response.json();
+                    conversations = Array.isArray(data) ? data : (data.conversations || []);
+                    renderConversations();
+                } else {
+                    console.error('Failed to load conversations:', response.status);
+                    conversations = [];
+                    renderConversations();
+                }
+            } catch (error) {
+                console.error('Failed to load conversations:', error);
+                conversations = [];
+                renderConversations();
+            }
+        }
+        
+        // 渲染会话列表（与 hub.html 保持一致）
+        function renderConversations() {
+            const container = document.getElementById('conversationsList');
+            
+            if (conversations.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center text-gray-400 py-12">
+                        <p class="text-lg mb-2">暂无对话档案</p>
+                        <p class="text-sm">你可以在工作台选择一个或多个分身开始新对话。</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            container.innerHTML = conversations.map(conv => {
+                const title = conv.title || '新对话';
+                const type = conv.type || 'unknown';
+                const personaIds = conv.personaIds || [];
+                const updatedAt = conv.updatedAt ? new Date(conv.updatedAt).toLocaleString('zh-CN') : '';
+                const isActive = conv.conversationId === currentConversationId;
+                
+                // 如果没有 title，用 personaIds 拼接 + 单聊/群聊
+                let displayTitle = title;
+                if (title === '新对话' && personaIds.length > 0) {
+                    if (type === 'single') {
+                        displayTitle = `${personaIds[0]} 单聊`;
+                    } else if (type === 'group') {
+                        displayTitle = `${personaIds.join('+')} 群聊`;
+                    }
+                }
+                
+                // 格式化 personaIds 显示
+                let personaDisplay = '';
+                if (personaIds.length > 0) {
+                    personaDisplay = personaIds.map(id => 
+                        `<span class="px-2 py-1 ${type === 'single' ? 'bg-blue-100 text-blue-700' : 'bg-green-100 text-green-700'} text-xs rounded mr-1">${id}</span>`
+                    ).join('');
+                }
+                
+                return `
+                    <div 
+                        class="conversation-item p-4 border rounded-lg transition-all ${
+                            isActive 
+                                ? 'bg-blue-50 border-blue-300 shadow-sm' 
+                                : 'border-gray-200 hover:border-gray-300 hover:bg-slate-50'
+                        }"
+                        data-conversation-id="${conv.conversationId}"
+                    >
+                        <div class="flex items-start justify-between">
+                            <div class="flex-1 cursor-pointer" onclick="window.location.href='/chat?conversationId=${conv.conversationId}'">
+                                <div class="font-medium text-gray-800 mb-2">${escapeHtml(displayTitle)}</div>
+                                <div class="flex items-center gap-2 flex-wrap mb-1">
+                                    ${personaDisplay}
+                                </div>
+                                ${updatedAt ? `<div class="text-xs text-gray-500 mt-1">${updatedAt}</div>` : ''}
+                            </div>
+                            <button 
+                                class="delete-conversation-btn ml-2 p-1 text-gray-400 hover:text-red-600 transition-colors"
+                                data-conversation-id="${conv.conversationId}"
+                                title="删除会话"
+                                onclick="event.stopPropagation(); deleteConversation('${conv.conversationId}');"
+                            >
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            
+            // 点击事件已通过内联onclick处理，这里不需要再绑定
+        }
+        
+        // 删除会话
+        async function deleteConversation(conversationId) {
+            if (!confirm('确定要删除这个会话吗？此操作不可恢复。')) {
+                return;
+            }
+            
+            // 获取当前用户ID
+            if (!currentUserId) {
+                showError('无法获取用户信息，请刷新页面重试');
+                return;
+            }
+            
+            try {
+                const response = await fetch(`${API_CONVERSATIONS}?userId=${encodeURIComponent(currentUserId)}&conversationId=${encodeURIComponent(conversationId)}`, {
+                    method: 'DELETE',
+                    credentials: 'include'
+                });
+                
+                if (response.ok) {
+                    // 如果删除的是当前会话，跳转到工作台
+                    if (conversationId === currentConversationId) {
+                        window.location.href = '/hub';
+                    } else {
+                        // 否则刷新会话列表
+                        await loadConversations();
+                    }
+                } else {
+                    const error = await response.json();
+                    showError(error.message || '删除会话失败');
+                }
+            } catch (error) {
+                console.error('Failed to delete conversation:', error);
+                showError('删除会话失败：网络错误');
+            }
+        }
+        
+        // 初始化
+        async function init() {
+            await loadUserInfo();
+            
+            // 加载会话列表
+            await loadConversations();
+            
+            // 绑定刷新按钮
+            document.getElementById('refreshConversationsBtn').addEventListener('click', async () => {
+                await loadConversations();
+            });
+            
+            currentConversationId = getConversationIdFromUrl();
+            
+            if (!currentConversationId) {
+                // 无 conversationId：显示空状态
+                document.getElementById('conversationHeader').innerHTML = `
+                    <div class="text-center text-gray-400 py-8">
+                        <p class="text-lg mb-2">请选择会话</p>
+                        <p class="text-sm">从左侧列表选择一个会话开始对话</p>
+                    </div>
+                `;
+                document.getElementById('messagesContainer').innerHTML = `
+                    <div class="text-center text-gray-400 py-12">
+                        <svg class="w-16 h-16 mx-auto mb-4 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path>
+                        </svg>
+                        <p class="text-lg mb-2">选择一个会话开始对话</p>
+                        <p class="text-sm">或前往工作台创建新会话</p>
+                        <a href="/hub" class="mt-4 inline-block px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm">
+                            前往工作台
+                        </a>
+                    </div>
+                `;
+                return;
+            }
+            
+            // 有 conversationId：加载会话信息和消息
+            await Promise.all([
+                loadConversationInfo(currentConversationId),
+                loadMessages(currentConversationId)
+            ]);
+            
+            // 重新渲染会话列表（高亮当前会话）
+            renderConversations();
+            
+            // 启用输入框和发送按钮
+            const input = document.getElementById('messageInput');
+            const sendBtn = document.getElementById('sendBtn');
+            input.disabled = false;
+            sendBtn.disabled = false;
+            
+            // 绑定事件
+            document.getElementById('navLogoutBtn').addEventListener('click', handleLogout);
+            sendBtn.addEventListener('click', sendMessage);
+            
+            // @ 功能相关变量
+            let mentionDropdownVisible = false;
+            const mentionDropdown = document.getElementById('mentionDropdown');
+            
+            // 处理 @ 输入
+            function handleMentionInput(inputElement) {
+                if (!inputElement || inputElement.disabled) return;
+                
+                const value = inputElement.value || '';
+                const cursorPos = inputElement.selectionStart || 0;
+                const textBeforeCursor = value.substring(0, cursorPos);
+                const lastAtIndex = textBeforeCursor.lastIndexOf('@');
+                
+                // 检查是否为群聊模式
+                const isGroup = conversationInfo && conversationInfo.type === 'group';
+                if (!isGroup) {
+                    hideMentionDropdown();
+                    return;
+                }
+                
+                if (lastAtIndex !== -1) {
+                    const textAfterAt = textBeforeCursor.substring(lastAtIndex + 1);
+                    if (!textAfterAt.match(/[\s\n]/)) {
+                        showMentionDropdown(inputElement, lastAtIndex, textAfterAt);
+                    } else {
+                        hideMentionDropdown();
+                    }
+                } else {
+                    hideMentionDropdown();
+                }
+            }
+            
+            // 显示 @ 下拉菜单
+            function showMentionDropdown(inputElement, atIndex, filterText) {
+                if (!mentionDropdown) return;
+                
+                const isGroup = conversationInfo && conversationInfo.type === 'group';
+                if (!isGroup) {
+                    hideMentionDropdown();
+                    return;
+                }
+                
+                const personaIds = conversationInfo && conversationInfo.personaIds ? conversationInfo.personaIds : [];
+                if (personaIds.length === 0) {
+                    hideMentionDropdown();
+                    return;
+                }
+                
+                mentionDropdownVisible = true;
+                mentionDropdown.innerHTML = '';
+                
+                // 过滤 personas（只显示群聊中已选中的）
+                const filtered = personaIds.filter(id => {
+                    const searchText = id.toUpperCase();
+                    const filter = filterText.toUpperCase();
+                    return searchText.includes(filter);
+                });
+                
+                if (filtered.length === 0) {
+                    hideMentionDropdown();
+                    return;
+                }
+                
+                filtered.forEach((personaId, index) => {
+                    const item = document.createElement('div');
+                    item.className = 'px-3 py-2 hover:bg-gray-100 cursor-pointer' + (index === 0 ? ' bg-blue-100' : '');
+                    item.textContent = personaId;
+                    item.addEventListener('click', function() {
+                        insertMention(inputElement, atIndex, personaId);
+                    });
+                    mentionDropdown.appendChild(item);
+                });
+                
+                // 显示下拉菜单
+                mentionDropdown.classList.remove('hidden');
+                mentionDropdown.style.display = 'block';
+                
+                // 计算位置
+                const rect = inputElement.getBoundingClientRect();
+                const inputArea = document.getElementById('inputArea');
+                if (inputArea) {
+                    const inputAreaRect = inputArea.getBoundingClientRect();
+                    const dropdownHeight = mentionDropdown.offsetHeight || Math.min(filtered.length * 40, 192);
+                    mentionDropdown.style.top = (inputAreaRect.top - dropdownHeight - 8) + 'px';
+                    mentionDropdown.style.left = (inputAreaRect.left + 16) + 'px';
+                    mentionDropdown.style.position = 'fixed';
+                }
+            }
+            
+            // 插入 @ 提及
+            function insertMention(inputElement, atIndex, personaId) {
+                const value = inputElement.value || '';
+                const cursorPos = inputElement.selectionStart || 0;
+                const textBeforeCursor = value.substring(0, cursorPos);
+                const lastAtIndex = textBeforeCursor.lastIndexOf('@');
+                
+                if (lastAtIndex !== -1) {
+                    const textAfterAt = textBeforeCursor.substring(lastAtIndex + 1);
+                    const newValue = value.substring(0, lastAtIndex) + '@' + personaId + ' ' + value.substring(cursorPos);
+                    inputElement.value = newValue;
+                    inputElement.selectionStart = inputElement.selectionEnd = lastAtIndex + personaId.length + 2;
+                    inputElement.focus();
+                }
+                
+                hideMentionDropdown();
+            }
+            
+            // 隐藏下拉菜单
+            function hideMentionDropdown() {
+                mentionDropdownVisible = false;
+                if (mentionDropdown) {
+                    mentionDropdown.classList.add('hidden');
+                    mentionDropdown.style.display = 'none';
+                }
+            }
+            
+            // 绑定 input 事件（处理 @ 输入）
+            input.addEventListener('input', function(e) {
+                // 调整高度
+                this.style.height = 'auto';
+                this.style.height = Math.min(this.scrollHeight, 120) + 'px';
+                // 处理 @ 输入
+                handleMentionInput(this);
+            });
+            
+            // 绑定 keydown 事件（处理下拉菜单导航和 Enter 发送）
+            input.addEventListener('keydown', function(e) {
+                // 如果下拉菜单可见，处理导航
+                if (mentionDropdownVisible && mentionDropdown && !mentionDropdown.classList.contains('hidden')) {
+                    const items = mentionDropdown.querySelectorAll('div');
+                    let selectedIndex = -1;
+                    items.forEach((item, index) => {
+                        if (item.classList.contains('bg-blue-100')) {
+                            selectedIndex = index;
+                            item.classList.remove('bg-blue-100');
+                        }
+                    });
+                    
+                    if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        selectedIndex = (selectedIndex + 1) % items.length;
+                        items[selectedIndex].classList.add('bg-blue-100');
+                        items[selectedIndex].scrollIntoView({ block: 'nearest' });
+                        return;
+                    } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        selectedIndex = selectedIndex <= 0 ? items.length - 1 : selectedIndex - 1;
+                        items[selectedIndex].classList.add('bg-blue-100');
+                        items[selectedIndex].scrollIntoView({ block: 'nearest' });
+                        return;
+                    } else if (e.key === 'Enter' && selectedIndex >= 0) {
+                        e.preventDefault();
+                        items[selectedIndex].click();
+                        return;
+                    } else if (e.key === 'Escape') {
+                        e.preventDefault();
+                        hideMentionDropdown();
+                        return;
+                    }
+                }
+                
+                // Enter 发送消息（如果下拉菜单不可见）
+                if (e.key === 'Enter' && !e.shiftKey && !mentionDropdownVisible) {
+                    e.preventDefault();
+                    sendMessage();
+                }
+            });
+            
+            // 点击外部关闭下拉菜单
+            document.addEventListener('click', function(e) {
+                if (mentionDropdown && !mentionDropdown.contains(e.target) && e.target !== input) {
+                    hideMentionDropdown();
+                }
+            });
+        }
+        
+        // 页面加载时初始化
+        init();
+        
+        // 定期刷新会话列表（每30秒）
+        setInterval(async () => {
+            if (document.getElementById('conversationsList')) {
+                await loadConversations();
+            }
+        }, 30000);
+    </script>
+</body>
+</html>

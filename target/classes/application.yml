@@ -1,0 +1,41 @@
+server:
+  port: 8082  # 统一使用8082端口
+  address: 0.0.0.0  # 重要：监听所有网络接口，允许外部访问（包括移动端）
+
+spring:
+  application:
+    name: ai-avatar-lab
+  
+  datasource:
+    url: jdbc:h2:file:./data/aicclab;MODE=MySQL
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: 
+  
+  h2:
+    console:
+      enabled: true  # 开发环境启用H2控制台
+      path: /h2-console
+  
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true  # 开发环境显示SQL日志
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.H2Dialect
+
+coze:
+  api-key: "pat_CBCMc5qtRIjNrMZwG7HNlanDI8oaS2otCffJ77YBQJiA4rBy5VXaF3GSGP9dGmoK"
+  bot-id: "7594760628162822194"
+  base-url: "https://api.coze.cn"
+  workflow-id: "7594760417832091654"  # 工作流ID，用于生成单个人格
+  avatar-workflow-id: "7594760237652787215"  # 工作流ID，用于生成头像
+  timeout-minutes: 10  # Coze API 超时时间（分钟），生成 15 个分身可能需要较长时间
+
+logging:
+  level:
+    root: INFO
+    com.example.aicclab: DEBUG  # 开发环境使用DEBUG级别
+

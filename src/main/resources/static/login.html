@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录 - AI 分身实验室</title>
+    <!-- Tailwind CSS CDN with fallback -->
+    <script src="https://cdn.tailwindcss.com" 
+            onerror="console.error('Failed to load Tailwind CSS from CDN'); this.onerror=null; this.src='';"
+            crossorigin="anonymous"></script>
+    <style>
+        /* 基础样式fallback，确保即使CDN加载失败也能基本显示 */
+        * { box-sizing: border-box; }
+        body { 
+            margin: 0; 
+            padding: 0; 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: #f1f5f9;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .w-full { width: 100%; }
+        .max-w-md { max-width: 28rem; margin: 0 auto; }
+        .text-center { text-align: center; }
+        .mb-8 { margin-bottom: 2rem; }
+        .mb-6 { margin-bottom: 1.5rem; }
+        .mb-4 { margin-bottom: 1rem; }
+        .mb-2 { margin-bottom: 0.5rem; }
+        .mb-1 { margin-bottom: 0.25rem; }
+        .text-3xl { font-size: 1.875rem; line-height: 2.25rem; }
+        .text-xl { font-size: 1.25rem; line-height: 1.75rem; }
+        .text-sm { font-size: 0.875rem; line-height: 1.25rem; }
+        .text-xs { font-size: 0.75rem; line-height: 1rem; }
+        .font-bold { font-weight: 700; }
+        .font-medium { font-weight: 500; }
+        .font-semibold { font-weight: 600; }
+        .text-gray-800 { color: #1f2937; }
+        .text-gray-700 { color: #374151; }
+        .text-gray-600 { color: #4b5563; }
+        .text-gray-500 { color: #6b7280; }
+        .text-blue-600 { color: #2563eb; }
+        .text-red-700 { color: #b91c1c; }
+        .text-green-700 { color: #15803d; }
+        .bg-white { background-color: #ffffff; }
+        .bg-slate-50 { background-color: #f8fafc; }
+        .bg-red-50 { background-color: #fef2f2; }
+        .bg-green-50 { background-color: #f0fdf4; }
+        .bg-blue-600 { background-color: #2563eb; }
+        .bg-green-600 { background-color: #16a34a; }
+        .bg-blue-600:hover { background-color: #1d4ed8; }
+        .bg-green-600:hover { background-color: #15803d; }
+        .text-white { color: #ffffff; }
+        .rounded-xl { border-radius: 0.75rem; }
+        .rounded-lg { border-radius: 0.5rem; }
+        .shadow-lg { box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05); }
+        .p-8 { padding: 2rem; }
+        .p-4 { padding: 1rem; }
+        .p-3 { padding: 0.75rem; }
+        .px-4 { padding-left: 1rem; padding-right: 1rem; }
+        .py-2 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+        .py-3 { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+        .border { border-width: 1px; border-style: solid; }
+        .border-gray-200 { border-color: #e5e7eb; }
+        .border-gray-300 { border-color: #d1d5db; }
+        .border-red-200 { border-color: #fecaca; }
+        .border-green-200 { border-color: #bbf7d0; }
+        .border-b { border-bottom-width: 1px; border-bottom-style: solid; }
+        .border-b-2 { border-bottom-width: 2px; border-bottom-style: solid; }
+        .border-blue-600 { border-color: #2563eb; }
+        .flex { display: flex; }
+        .flex-1 { flex: 1 1 0%; }
+        .items-center { align-items: center; }
+        .justify-center { justify-content: center; }
+        .space-y-4 > * + * { margin-top: 1rem; }
+        .hidden { display: none; }
+        .block { display: block; }
+        input[type="text"], input[type="password"] {
+            width: 100%;
+            padding: 0.5rem 1rem;
+            border: 1px solid #d1d5db;
+            border-radius: 0.5rem;
+            font-size: 1rem;
+            line-height: 1.5rem;
+        }
+        input[type="text"]:focus, input[type="password"]:focus {
+            outline: 2px solid #2563eb;
+            outline-offset: 2px;
+        }
+        button {
+            width: 100%;
+            padding: 0.5rem 1rem;
+            border: none;
+            border-radius: 0.5rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            font-size: 1rem;
+        }
+        button:not([type="submit"]) {
+            background: transparent;
+            width: auto;
+        }
+        #loginTab, #registerTab {
+            flex: 1;
+            padding: 0.5rem 1rem;
+            text-align: center;
+            background: transparent;
+            border: none;
+            border-bottom: 2px solid transparent;
+            cursor: pointer;
+        }
+        #loginTab.text-blue-600, #registerTab.text-blue-600 {
+            color: #2563eb;
+            border-bottom-color: #2563eb;
+        }
+        #loginTab.text-gray-500, #registerTab.text-gray-500 {
+            color: #6b7280;
+        }
+        .transition-colors { transition-property: color, background-color, border-color; transition-duration: 0.15s; }
+        .hover\:text-gray-700:hover { color: #374151; }
+        .hover\:bg-blue-700:hover { background-color: #1d4ed8; }
+        .hover\:bg-green-700:hover { background-color: #15803d; }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen flex items-center justify-center">
+    <div class="w-full max-w-md">
+        <!-- 标题 -->
+        <div class="text-center mb-8">
+            <h1 class="text-3xl font-bold text-gray-800 mb-2">AI 分身实验室</h1>
+            <p class="text-gray-600">账号密码登录</p>
+        </div>
+
+        <!-- 表单容器 -->
+        <div class="bg-white rounded-xl shadow-lg p-8">
+            <!-- Tab 切换 -->
+            <div class="flex border-b border-gray-200 mb-6">
+                <button 
+                    id="loginTab" 
+                    class="flex-1 py-2 px-4 text-center font-medium text-blue-600 border-b-2 border-blue-600 transition-colors"
+                    onclick="switchTab('login')"
+                >
+                    登录
+                </button>
+                <button 
+                    id="registerTab" 
+                    class="flex-1 py-2 px-4 text-center font-medium text-gray-500 hover:text-gray-700 transition-colors"
+                    onclick="switchTab('register')"
+                >
+                    注册
+                </button>
+            </div>
+
+            <!-- 错误提示 -->
+            <div id="errorMessage" class="hidden mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm"></div>
+            
+            <!-- 成功提示 -->
+            <div id="successMessage" class="hidden mb-4 p-3 bg-green-50 border border-green-200 rounded-lg text-green-700 text-sm"></div>
+
+            <!-- 登录表单 -->
+            <form id="loginForm" class="space-y-4">
+                <div>
+                    <label for="loginUsername" class="block text-sm font-medium text-gray-700 mb-1">
+                        用户名
+                    </label>
+                    <input 
+                        type="text" 
+                        id="loginUsername" 
+                        name="username"
+                        required
+                        placeholder="请输入用户名"
+                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                </div>
+                
+                <div>
+                    <label for="loginPassword" class="block text-sm font-medium text-gray-700 mb-1">
+                        密码
+                    </label>
+                    <input 
+                        type="password" 
+                        id="loginPassword" 
+                        name="password"
+                        required
+                        placeholder="请输入密码"
+                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                </div>
+                
+                <button 
+                    type="submit" 
+                    class="w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium"
+                >
+                    登录
+                </button>
+            </form>
+
+            <!-- 注册表单 -->
+            <form id="registerForm" class="hidden space-y-4">
+                <div>
+                    <label for="registerUsername" class="block text-sm font-medium text-gray-700 mb-1">
+                        用户名 <span class="text-gray-500 text-xs">(至少3个字符)</span>
+                    </label>
+                    <input 
+                        type="text" 
+                        id="registerUsername" 
+                        name="username"
+                        required
+                        minlength="3"
+                        placeholder="请输入用户名（至少3个字符）"
+                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                </div>
+                
+                <div>
+                    <label for="registerPassword" class="block text-sm font-medium text-gray-700 mb-1">
+                        密码 <span class="text-gray-500 text-xs">(至少6个字符)</span>
+                    </label>
+                    <input 
+                        type="password" 
+                        id="registerPassword" 
+                        name="password"
+                        required
+                        minlength="6"
+                        placeholder="请输入密码（至少6个字符）"
+                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                </div>
+                
+                <div>
+                    <label for="registerPasswordConfirm" class="block text-sm font-medium text-gray-700 mb-1">
+                        确认密码
+                    </label>
+                    <input 
+                        type="password" 
+                        id="registerPasswordConfirm" 
+                        name="passwordConfirm"
+                        required
+                        minlength="6"
+                        placeholder="请再次输入密码"
+                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                </div>
+                
+                <button 
+                    type="submit" 
+                    class="w-full px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors font-medium"
+                >
+                    注册
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = '/api/auth';
+        
+        // Tab 切换函数（需要暴露到全局，因为onclick使用了它）
+        function switchTab(tab) {
+            const loginTab = document.getElementById('loginTab');
+            const registerTab = document.getElementById('registerTab');
+            const loginForm = document.getElementById('loginForm');
+            const registerForm = document.getElementById('registerForm');
+            
+            if (tab === 'login') {
+                loginTab.classList.add('text-blue-600', 'border-b-2', 'border-blue-600');
+                loginTab.classList.remove('text-gray-500');
+                registerTab.classList.remove('text-blue-600', 'border-b-2', 'border-blue-600');
+                registerTab.classList.add('text-gray-500');
+                loginForm.classList.remove('hidden');
+                registerForm.classList.add('hidden');
+            } else {
+                registerTab.classList.add('text-blue-600', 'border-b-2', 'border-blue-600');
+                registerTab.classList.remove('text-gray-500');
+                loginTab.classList.remove('text-blue-600', 'border-b-2', 'border-blue-600');
+                loginTab.classList.add('text-gray-500');
+                registerForm.classList.remove('hidden');
+                loginForm.classList.add('hidden');
+            }
+            
+            // 清空错误和成功消息
+            hideMessages();
+        }
+        
+        // 显示错误消息
+        function showError(message) {
+            const errorDiv = document.getElementById('errorMessage');
+            if (errorDiv) {
+                errorDiv.textContent = message;
+                errorDiv.classList.remove('hidden');
+                const successDiv = document.getElementById('successMessage');
+                if (successDiv) successDiv.classList.add('hidden');
+            }
+        }
+        
+        // 显示成功消息
+        function showSuccess(message) {
+            const successDiv = document.getElementById('successMessage');
+            if (successDiv) {
+                successDiv.textContent = message;
+                successDiv.classList.remove('hidden');
+                const errorDiv = document.getElementById('errorMessage');
+                if (errorDiv) errorDiv.classList.add('hidden');
+            }
+        }
+        
+        // 隐藏所有消息
+        function hideMessages() {
+            const errorDiv = document.getElementById('errorMessage');
+            const successDiv = document.getElementById('successMessage');
+            if (errorDiv) errorDiv.classList.add('hidden');
+            if (successDiv) successDiv.classList.add('hidden');
+        }
+        
+        // 初始化函数
+        function init() {
+            // 登录表单提交
+            const loginForm = document.getElementById('loginForm');
+            if (loginForm) {
+                loginForm.addEventListener('submit', async function(e) {
+                    e.preventDefault();
+                    hideMessages();
+                    
+                    const username = document.getElementById('loginUsername').value.trim();
+                    const password = document.getElementById('loginPassword').value;
+                    
+                    if (!username || !password) {
+                        showError('请填写用户名和密码');
+                        return;
+                    }
+                    
+                    try {
+                        const response = await fetch(`${API_BASE}/login`, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json'
+                            },
+                            credentials: 'include',
+                            body: JSON.stringify({ username, password })
+                        });
+                        
+                        const data = await response.json();
+                        
+                        if (response.ok && data.ok) {
+                            window.location.href = '/hub';
+                        } else {
+                            showError(data.message || '登录失败：' + (data.error || '未知错误'));
+                        }
+                    } catch (error) {
+                        console.error('Login error:', error);
+                        showError('登录失败：网络错误');
+                    }
+                });
+            }
+            
+            // 注册表单提交
+            const registerForm = document.getElementById('registerForm');
+            if (registerForm) {
+                registerForm.addEventListener('submit', async function(e) {
+                    e.preventDefault();
+                    hideMessages();
+                    
+                    const username = document.getElementById('registerUsername').value.trim();
+                    const password = document.getElementById('registerPassword').value;
+                    const passwordConfirm = document.getElementById('registerPasswordConfirm').value;
+                    
+                    // 验证
+                    if (username.length < 3) {
+                        showError('用户名至少3个字符');
+                        return;
+                    }
+                    if (password.length < 6) {
+                        showError('密码至少6个字符');
+                        return;
+                    }
+                    if (password !== passwordConfirm) {
+                        showError('两次输入的密码不一致');
+                        return;
+                    }
+                    
+                    try {
+                        const response = await fetch(`${API_BASE}/register`, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json'
+                            },
+                            credentials: 'include',
+                            body: JSON.stringify({ username, password })
+                        });
+                        
+                        const data = await response.json();
+                        
+                        if (response.ok && data.ok) {
+                            showSuccess('注册成功，请登录');
+                            registerForm.reset();
+                            setTimeout(() => {
+                                switchTab('login');
+                                const loginUsername = document.getElementById('loginUsername');
+                                if (loginUsername) loginUsername.value = username;
+                            }, 1500);
+                        } else {
+                            showError(data.message || '注册失败：' + (data.error || '未知错误'));
+                        }
+                    } catch (error) {
+                        console.error('Register error:', error);
+                        showError('注册失败：网络错误');
+                    }
+                });
+            }
+        }
+        
+        // 页面加载时初始化
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', init);
+        } else {
+            init();
+        }
+    </script>
+</body>
+</html>
+

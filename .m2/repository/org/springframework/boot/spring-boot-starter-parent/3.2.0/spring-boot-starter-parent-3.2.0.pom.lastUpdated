@@ -1,0 +1,4 @@
+#NOTE: This is a Maven Resolver internal implementation file, its format can be changed without prior notice.
+#Fri Mar 20 15:30:47 CST 2026
+@default-alimaven-http\://maven.aliyun.com/nexus/content/repositories/central/.lastUpdated=1773991847317
+http\://maven.aliyun.com/nexus/content/repositories/central/.error=Could not transfer artifact org.springframework.boot\:spring-boot-starter-parent\:pom\:3.2.0 from/to alimaven (http\://maven.aliyun.com/nexus/content/repositories/central/)\: Permission denied\: getsockopt
